@@ -92,11 +92,33 @@ public sealed class SettingsWindow : AppWindow
                 }
                 else if (setting.Kind == "encoding")
                 {
-                    var combo = new ComboBox { ItemsSource = new[] { text["Defaults"], "932", "936", "65001", "54936", "950", "1200", "1201" },
-                        SelectedItem = working.FormatSettings.ContainsKey(key) ? value.ToString() : text["Defaults"], IsEditable = true };
+                    var combo = new ComboBox { Name = "Setting" + setting.Name, ItemsSource = new[] { text["Defaults"], "932", "936", "65001", "54936", "950", "1200", "1201" },
+                        SelectedItem = destination.ContainsKey(key) ? value.ToString() : text["Defaults"], IsEditable = true };
+                    if (destination.ContainsKey(key) && combo.SelectedItem == null) combo.Text = value.ToString();
                     fields.Children.Add(combo);
-                    combo.SelectionChanged += (_, _) =>
-                    { if (combo.SelectedIndex == 0) destination.Remove(key); else if (int.TryParse(combo.SelectedItem?.ToString(), out int cp)) destination[key] = JsonSerializer.SerializeToElement(cp); };
+                    void ApplyEncoding(string raw)
+                    {
+                        string trimmed = raw?.Trim() ?? "";
+                        if (trimmed.Length == 0 || trimmed == text["Defaults"])
+                        {
+                            destination.Remove(key);
+                            invalidFields.Remove(key);
+                        }
+                        else if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int cp) && cp > 0)
+                        {
+                            try
+                            {
+                                _ = Encoding.GetEncoding(cp);
+                                destination[key] = JsonSerializer.SerializeToElement(cp);
+                                invalidFields.Remove(key);
+                            }
+                            catch (Exception e) when (e is ArgumentException or NotSupportedException)
+                            { invalidFields[key] = text.ParameterName(setting.Name, setting.Label); }
+                        }
+                        else invalidFields[key] = text.ParameterName(setting.Name, setting.Label);
+                    }
+                    combo.SelectionChanged += (_, _) => ApplyEncoding(combo.SelectedItem?.ToString());
+                    combo.PropertyChanged += (_, e) => { if (e.Property == ComboBox.TextProperty) ApplyEncoding(combo.Text); };
                 }
                 else
                 {

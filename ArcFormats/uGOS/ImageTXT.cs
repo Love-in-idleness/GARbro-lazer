@@ -73,7 +73,7 @@ namespace GameRes.Formats.uGOS
         {
             if (file.Length > 0x1000 || !file.Name.HasExtension (".txt"))
                 return null;
-            using (var input = new StreamReader (file.AsStream, Encodings.cp932, true))
+            using (var input = new StreamReader (file.AsStream, Encodings.cp932, true, 1024, true))
             {
                 var header = input.ReadLine();
                 if (string.IsNullOrEmpty (header))

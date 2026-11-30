@@ -45,7 +45,7 @@ namespace GameRes.Formats.NScripter
 
         public override Stream ConvertFrom (IBinaryStream file)
         {
-            using (var reader = new StreamReader (file.AsStream))
+            using (var reader = new StreamReader (file.AsStream, Encoding.UTF8, true, 1024, true))
             {
                 var sourceString = reader.ReadToEnd();
                 var text = DsmDecryptor.DecryptString (sourceString, "pass");

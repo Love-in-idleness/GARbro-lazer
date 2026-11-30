@@ -1,5 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="GARbro.Desktop.MaterialStyles">
   <Styles.Resources>
+  <CornerRadius x:Key="ControlCornerRadius">12</CornerRadius>
+  <CornerRadius x:Key="OverlayCornerRadius">16</CornerRadius>
+  <x:Double x:Key="TabItemPipeThickness">0</x:Double>
   <ControlTheme x:Key="GarbroCaptionButton" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource CaptionButtonHoverBackground}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CaptionButtonPressedBackground}" />
@@ -180,9 +183,21 @@
     <Setter Property="Background" Value="{DynamicResource M3Surface}" />
     <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
   </Style>
-  <Style Selector="Expander.packingParameters /template/ ToggleButton">
+  <Style Selector="Expander">
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
     <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource M3OutlineVariant}" />
+  </Style>
+  <Style Selector="Expander:expanded /template/ ToggleButton#ExpanderHeader">
+    <Setter Property="CornerRadius" Value="12,12,0,0" />
+  </Style>
+  <Style Selector="Expander /template/ Border#ExpanderContent">
+    <Setter Property="CornerRadius" Value="0,0,12,12" />
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerLow}" />
     <Setter Property="BorderBrush" Value="{DynamicResource M3OutlineVariant}" />
   </Style>
   <Style Selector="Button:not(.captionButton)">
@@ -217,6 +232,22 @@
     <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource M3OutlineVariant}" />
   </Style>
+  <Style Selector="NumericUpDown /template/ ButtonSpinner">
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="ComboBox /template/ Border#PopupBorder">
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource M3OutlineVariant}" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Margin" Value="2,1" />
+    <Setter Property="MinHeight" Value="{DynamicResource M3ControlHeight}" />
+  </Style>
   <Style Selector="ListBox, TreeView">
     <Setter Property="CornerRadius" Value="12" /><Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerLow}" />
@@ -234,19 +265,62 @@
     <Setter Property="Background" Value="{DynamicResource M3SurfaceContainer}" />
     <Setter Property="CornerRadius" Value="20" /><Setter Property="Padding" Value="12" /><Setter Property="ClipToBounds" Value="True" />
   </Style>
-  <Style Selector="MenuItem"><Setter Property="MinHeight" Value="{DynamicResource M3ControlHeight}" /></Style>
+  <Style Selector="MenuItem">
+    <Setter Property="MinHeight" Value="{DynamicResource M3ControlHeight}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Margin" Value="2,1" />
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="MenuItem /template/ Border#PART_LayoutRoot">
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+  <Style Selector="MenuItem /template/ Popup#PART_Popup > Border">
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource M3OutlineVariant}" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="TabItem">
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Margin" Value="0,0,4,4" />
+    <Setter Property="Padding" Value="14,8" />
+    <Setter Property="MinHeight" Value="36" />
+  </Style>
+  <Style Selector="TabItem:pointerover /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+  </Style>
+  <Style Selector="TabItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource M3SecondaryContainer}" />
+  </Style>
+  <Style Selector="TabItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSecondaryContainer}" />
+  </Style>
+  <Style Selector="TabItem /template/ Border#PART_SelectedPipe, TabItem:selected /template/ Border#PART_SelectedPipe">
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Height" Value="0" />
+  </Style>
+  <Style Selector="ProgressBar">
+    <Setter Property="CornerRadius" Value="2" />
+  </Style>
   <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource M3OnSurfaceVariant}" /></Style>
   <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="{DynamicResource M3Error}" /></Style>
   <Style Selector="Button.columnHeader">
     <Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource M3OnSurfaceVariant}" />
     <Setter Property="FontSize" Value="12" /><Setter Property="Padding" Value="6,4" />
+    <Setter Property="CornerRadius" Value="8" /><Setter Property="MinHeight" Value="28" />
+  </Style>
+  <Style Selector="Button.columnHeader:pointerover">
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
   </Style>
   <Style Selector="Button.navigationItem"><Setter Property="Background" Value="{DynamicResource M3SurfaceContainer}" /><Setter Property="CornerRadius" Value="20" /></Style>
   <Style Selector="Button.navigationItem.selected"><Setter Property="Background" Value="{DynamicResource M3SecondaryContainer}" /><Setter Property="Foreground" Value="{DynamicResource M3OnSecondaryContainer}" /></Style>
   <Style Selector="ContextMenu">
     <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
     <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
-    <Setter Property="CornerRadius" Value="16" /><Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="BorderBrush" Value="{DynamicResource M3OutlineVariant}" />
+    <Setter Property="CornerRadius" Value="16" /><Setter Property="Padding" Value="4" /><Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="ToolTip">
     <Setter Property="Background" Value="{DynamicResource M3InverseSurface}" />

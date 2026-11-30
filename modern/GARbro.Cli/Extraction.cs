@@ -108,6 +108,14 @@ internal static partial class Program
                 if (!json) Console.Error.WriteLine(text.Format("Cli.SkippedUnrecognized", job.Source));
                 continue;
             }
+            catch (Exception error) when (job.Discovered && error is InvalidDataException or InvalidFormatException or EndOfStreamException
+                or MissingOptionsException or UnknownEncryptionScheme or InvalidEncryptionScheme or NotSupportedException or PlatformNotSupportedException or DllNotFoundException)
+            {
+                failed = true;
+                results.Add(new { input = job.Source, format = (string)null, output = job.Output, files = Array.Empty<ExtractedFile>(), errors = new[] { error.Message }, bytes = 0L, entries = 0 });
+                if (!json) Console.Error.WriteLine($"{job.Source}: {text.ErrorMessage(error.Message)}");
+                continue;
+            }
             limits = limits with { MaxTotalBytes = limits.MaxTotalBytes - report.Bytes, MaxEntries = limits.MaxEntries - report.Entries };
             var files = report.Files.Select(file => file with { Path = Path.GetRelativePath(job.Output, file.Path) }).ToArray();
             results.Add(new { input = job.Source, format = report.Format, output = job.Output, files, report.Errors, report.Bytes, report.Entries });

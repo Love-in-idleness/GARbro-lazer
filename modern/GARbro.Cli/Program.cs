@@ -65,7 +65,9 @@ internal static partial class Program
             double timeout=invocation.Values.TryGetValue("--timeout",out var seconds)?double.Parse(seconds,CultureInfo.InvariantCulture):300;
             long memory=invocation.Values.TryGetValue("--max-memory",out var bytes)?long.Parse(bytes,CultureInfo.InvariantCulture):1L<<30;
             var forwarded=new[]{"--garbro-isolated-core","--language",language}.Concat(args).ToArray();
-            var run=await WorkerSupervisor.RunManagedAsync(typeof(Program).Assembly.Location,forwarded,
+            string self = typeof(Program).Assembly.Location;
+            if (string.IsNullOrEmpty(self)) self = Environment.ProcessPath;
+            var run=await WorkerSupervisor.RunManagedAsync(self,forwarded,
                 new WorkerLimits(timeout,memory),cancellation:cancel.Token,
                 output:Console.WriteLine,error:Console.Error.WriteLine);
             if(run.ExitCode is >=0 and <=7 or 130)return run.ExitCode;
@@ -271,6 +273,7 @@ internal static partial class Program
             if (inputs.Count == 0)
                 throw new ArgumentException("No input files were found.");
             var results = new List<object>();
+            bool failed = false;
             void ProbeMedia(string file, string formatId = null)
             {
                 var details = ArchiveService.ProbeResource(file, provider, formatId);
@@ -314,12 +317,19 @@ internal static partial class Program
                 {
                     if (!json) Console.Error.WriteLine(text.Format("Cli.SkippedUnrecognized", file));
                 }
+                catch (Exception error) when (discovered.Contains(file) && error is InvalidDataException or InvalidFormatException or EndOfStreamException
+                    or MissingOptionsException or UnknownEncryptionScheme or InvalidEncryptionScheme or NotSupportedException or PlatformNotSupportedException or DllNotFoundException)
+                {
+                    failed = true;
+                    results.Add(new { input = file, error = error.GetType().Name, message = error.Message });
+                    if (!json) Console.Error.WriteLine($"{file}: {text.ErrorMessage(error.Message)}");
+                }
             }
 
-            if(results.Count==0)throw new UnknownFormatException();
+            if (results.Count == 0) throw new UnknownFormatException();
             if (json)
                 Emit(results);
-            return 0;
+            return failed ? 3 : 0;
         }
         catch (Exception error)
         {

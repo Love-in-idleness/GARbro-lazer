@@ -79,12 +79,20 @@ public sealed class HelpWindow : AppWindow
             try { (store ?? new SettingsStore()).Save(settings); message.Text += "\n" + text["DatabaseUpdated"]; }
             catch { settings.SchemesFile = previous; throw; }
         }
+        Button download = null;
         check.Click += async (_, _) => await RunUpdate(async () =>
         {
             var release = await UpdateService.CheckAsync(token);
             token.ThrowIfCancellationRequested();
-            message.Text = UpdateService.IsNewer(release.Version, DesktopServices.Version) ? text.Format("UpdateAvailable", release.Version) : text["UpdateNone"];
-            var download = new Button { Content = release.Version }; download.Click += (_, _) => DesktopServices.OpenUrl(release.Url); updates.Children.Add(download);
+            if (download != null) { updates.Children.Remove(download); download = null; }
+            bool newer = UpdateService.IsNewer(release.Version, DesktopServices.Version);
+            message.Text = newer ? text.Format("UpdateAvailable", release.Version) : text["UpdateNone"];
+            if (newer)
+            {
+                download = new Button { Content = release.Version };
+                download.Click += (_, _) => DesktopServices.OpenUrl(release.Url);
+                updates.Children.Add(download);
+            }
         });
         database.Click += async (_, _) => await RunUpdate(async () => Activate(await UpdateService.UpdateDatabaseAsync(await UpdateService.CheckAsync(token), settings, token)));
         import.Click += async (_, _) => await RunUpdate(async () =>

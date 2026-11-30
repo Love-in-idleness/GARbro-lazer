@@ -52,20 +52,30 @@ public sealed partial class MainWindow
     }
     string CommandTip(string key) => Text[key] + (effectiveShortcuts?.GetValueOrDefault(key) is { Length: > 0 } values ? " (" + string.Join(", ", values) + ")" : "");
     void Register(string key, Func<Task> action, Func<bool> enabled = null) =>
-        commands.Add(key, new(() => Guard(action), enabled ?? (() => !busy), key is "Open" or "OpenFolder" or "Back" or "Forward" or "Parent" or "Refresh"));
+        commands.Add(key, new(() => Guard(action), enabled ?? (() => !busy),
+            key is "Open" or "OpenFolder" or "OpenWithFormat" or "OpenSelectedWithFormat" or "OpenSelected"
+                or "NewTab" or "CloseTab" or "NextTab" or "PreviousTab"
+                or "Back" or "Forward" or "Parent" or "Refresh"));
     void CreateCommands()
     {
         bool CanUseListing() => !busy && !loading && !choosingOperation && listing != null;
+        bool CanNavigateListing() => !busy && !choosingOperation && listing != null;
         Register("Open", OpenPicker); Register("OpenFolder", FolderPicker);
         Register("OpenWithFormat", () => OpenWithFormat(false), () => !busy && !choosingOperation);
         Register("OpenSelectedWithFormat", () => OpenWithFormat(true),
-            () => CanUseListing() && listing.Physical && files.SelectedItems.Count == 1 && files.SelectedItem is BrowserEntry { IsDirectory: false });
+            () => CanNavigateListing() && listing.Physical && files.SelectedItems.Count == 1 && files.SelectedItem is BrowserEntry { IsDirectory: false });
         Register("NewTab",NewTab,()=>!busy && !choosingOperation);
         Register("CloseTab",()=>CloseTab(currentTab),()=>!busy && !choosingOperation);
         Register("NextTab",()=>SwitchTab(1),()=>!busy && !choosingOperation && openTabs.Count>1);
         Register("PreviousTab",()=>SwitchTab(-1),()=>!busy && !choosingOperation && openTabs.Count>1);
         Register("Exit", () => { Close(); return Task.CompletedTask; }, () => true);
-        Register("Cancel", () => { active?.Cancel(); navigationCancellation?.Cancel(); previewCancellation?.Cancel(); StopAudio(); return Task.CompletedTask; }, () => busy || loading || mediaPreparation!=null || previewCancellation != null || Playback != null);
+        Register("Cancel", () =>
+        {
+            if (loading && currentTab.Input != null && !currentTab.InputComplete)
+                currentTab.InputComplete = true;
+            active?.Cancel(); navigationCancellation?.Cancel(); previewCancellation?.Cancel(); StopAudio();
+            return Task.CompletedTask;
+        }, () => busy || loading || mediaPreparation!=null || previewCancellation != null || Playback != null);
         Register("Back", () => NavigateHistory(-1), () => !busy && historyIndex > 0);
         Register("Forward", () => NavigateHistory(1), () => !busy && historyIndex + 1 < history.Count);
         Register("Parent", NavigateParent, () => !busy && listing != null);
@@ -80,10 +90,11 @@ public sealed partial class MainWindow
         Register("PackSelected", () => CreateArchive(true), () => CanUseListing() && listing.Physical && files.SelectedItems.Count > 0);
         Register("PackAll", () => CreateArchive(false), () => CanUseListing() && listing.Physical && listing.Entries.Length > 0);
         Register("Convert", ConvertSelected, () => CanUseListing() && files.SelectedItems.Cast<BrowserEntry>().Any(e => !e.IsDirectory));
-        Register("OpenSelected", OpenSelected, () => CanUseListing() && files.SelectedItem != null);
+        Register("OpenSelected", OpenSelected, () => CanNavigateListing() && files.SelectedItem != null);
         commands.Add("OpenInNewTab", new(
             target => Guard(() => OpenEntryInNewTab((BrowserEntry)(target ?? files.SelectedItem))),
-            target => CanUseListing() && (target ?? files.SelectedItem) is BrowserEntry));
+            target => CanNavigateListing() && (target ?? files.SelectedItem) is BrowserEntry,
+            concurrent: true));
         Register("SelectAll", () =>
         {
             // Bound the range even before the framework has attached its selection source.
@@ -197,6 +208,8 @@ public sealed partial class MainWindow
     }
     async Task OpenWithFormat(bool selectedOnly)
     {
+        navigationCancellation?.Cancel();
+        previewCancellation?.Cancel();
         string input = selectedOnly ? Path.Combine(listing.Location.RootPath, ((BrowserEntry)files.SelectedItem).Name) : null;
         string filename = input == null ? null : Path.GetFileName(UiPlatform.Storage.DisplayPath(input));
         var origin = currentTab;
