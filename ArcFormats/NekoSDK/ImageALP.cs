@@ -26,8 +26,12 @@
 using System;
 using System.ComponentModel.Composition;
 using System.IO;
+#if NET8_0_OR_GREATER
+using GARbro.Imaging;
+#else
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+#endif
 
 namespace GameRes.Formats.NekoSDK
 {
@@ -85,10 +89,14 @@ namespace GameRes.Formats.NekoSDK
 
         public ImageData ReadBmp (IBinaryStream file, BmpMetaData info, byte[] alpha, int alp_stride)
         {
+#if NET8_0_OR_GREATER
+            var bitmap = RasterCodec.Decode (file.AsStream).Convert (PixelFormats.Bgr32);
+#else
             var decoder = new BmpBitmapDecoder (file.AsStream,
                 BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             BitmapSource bitmap = decoder.Frames[0];
             bitmap = new FormatConvertedBitmap (bitmap, PixelFormats.Bgr32, null, 0);
+#endif
             int dst_stride = (int)info.Width * 4;
             var pixels = new byte[(int)info.Height * dst_stride];
             bitmap.CopyPixels (pixels, dst_stride, 0);

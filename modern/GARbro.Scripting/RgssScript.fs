@@ -21,8 +21,8 @@ type RgssScript private () =
 
     static member private NameEncoding(bytes: RubyBytes, fallback: Encoding) =
         match bytes.Attributes.TryGetValue("encoding"),bytes.Attributes.TryGetValue("E") with
-        | (true,RubyString name),_ -> Encoding.GetEncoding(Encoding.ASCII.GetString(name.Bytes))
-        | (true,RubySymbol name),_ -> Encoding.GetEncoding(name)
+        | (true,RubyString name),_ -> encodingByName (Encoding.ASCII.GetString(name.Bytes))
+        | (true,RubySymbol name),_ -> encodingByName name
         | _,(true,RubyBool true) -> Encoding.UTF8
         | _,(true,RubyBool false) -> Encoding.ASCII
         | _ -> fallback
@@ -30,7 +30,7 @@ type RgssScript private () =
     static member Export(data: byte[], name: string, encoding: Encoding, ruby: bool, cancellation: CancellationToken) =
         let value = RubyMarshal.load data cancellation
         let entries = RgssScript.Entries(value)
-        let fallback = if isNull encoding then Encoding.GetEncoding(932) else encoding
+        let fallback = if isNull encoding then encodingByCodePage 932 else encoding
         let sourceEncoding = if not (isNull encoding) then encoding elif name.EndsWith(".rvdata2",StringComparison.OrdinalIgnoreCase) then Encoding.UTF8 else fallback
         let scripts = JsonArray()
         let readable = StringBuilder()
@@ -82,8 +82,8 @@ type RgssScript private () =
             let source={originalSource with Attributes=Dictionary(originalSource.Attributes)}
             entry[1]<-RubyString name
             entry[2]<-RubyString source
-            let titleEncoding = if isNull encoding then Encoding.GetEncoding(script["nameEncoding"].GetValue<string>()) else encoding
-            let sourceEncoding = if isNull encoding then Encoding.GetEncoding(script["sourceEncoding"].GetValue<string>()) else encoding
+            let titleEncoding = if isNull encoding then encodingByName (script["nameEncoding"].GetValue<string>()) else encoding
+            let sourceEncoding = if isNull encoding then encodingByName (script["sourceEncoding"].GetValue<string>()) else encoding
             let newName = encode titleEncoding (script["name"].GetValue<string>())
             let newSource = cstring sourceEncoding (script["source"].GetValue<string>())
             total <- total+newSource.Length

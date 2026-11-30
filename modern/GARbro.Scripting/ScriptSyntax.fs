@@ -7,6 +7,9 @@ open System.Text.RegularExpressions
 open System.Globalization
 
 module internal ScriptSyntax =
+    let private codePages = lazy (Encoding.RegisterProvider(CodePagesEncodingProvider.Instance))
+    let encodingByName (name: string) = codePages.Value; Encoding.GetEncoding(name)
+    let encodingByCodePage (codePage: int) = codePages.Value; Encoding.GetEncoding(codePage)
     let invalid message = raise (InvalidDataException(message))
     let number (text: string) =
         let sign, digits = if text.StartsWith("-") then -1L, text.Substring(1) else 1L, text

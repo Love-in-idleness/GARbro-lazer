@@ -34,6 +34,8 @@
     <Content Include="../GameData/Formats.json.gz" Link="GameData/Formats.json.gz" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../GameData/schemes.json" Link="GameData/schemes.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../ArcFormats/Resources/*.lst" Link="GameData/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../ArcFormats/Resources/NCFileMap.dat" Link="GameData/NCFileMap.dat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../ArcFormats/Resources/NCFileMap.idx" Link="GameData/NCFileMap.idx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="DecoderSources.props" />
 </Project>

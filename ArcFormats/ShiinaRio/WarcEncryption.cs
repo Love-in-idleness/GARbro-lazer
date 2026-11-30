@@ -586,11 +586,26 @@ namespace GameRes.Formats.ShiinaRio
 
             public SYSTEMTIME (FILETIME ft)
             {
-                FileTimeToSystemTime (ref ft, out this);
+                // Match Win32 FileTimeToSystemTime across the full [0, 30827-12-31] range without kernel32.dll.
+                const long TicksPer400Years = 146097L * TimeSpan.TicksPerDay;
+                const long MaxFileTimeTicks = 0x7FFF35F4F06C7FFF;
+                long ticks = (long)(((ulong)ft.DateTimeHigh << 32) | ft.DateTimeLow);
+                if (ticks < 0 || ticks > MaxFileTimeTicks)
+                {
+                    this = default(SYSTEMTIME);
+                    return;
+                }
+                long cycles = ticks / TicksPer400Years;
+                var dt = DateTime.FromFileTimeUtc (ticks % TicksPer400Years);
+                Year         = (ushort)(dt.Year + cycles * 400);
+                Month        = (ushort)dt.Month;
+                DayOfWeek    = (ushort)dt.DayOfWeek;
+                Day          = (ushort)dt.Day;
+                Hour         = (ushort)dt.Hour;
+                Minute       = (ushort)dt.Minute;
+                Second       = (ushort)dt.Second;
+                Milliseconds = (ushort)dt.Millisecond;
             }
-
-            [DllImport ("kernel32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
-            static extern bool FileTimeToSystemTime (ref FILETIME lpFileTime, out SYSTEMTIME lpSystemTime);
         }
 
         uint NextRand ()

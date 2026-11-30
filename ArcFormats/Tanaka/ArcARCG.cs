@@ -131,6 +131,10 @@ namespace GameRes.Formats.Will
             string passkey;
             if (!KnownKeys.TryGetValue (signature, out passkey))
             {
+#if NET8_0_OR_GREATER
+                if (!OperatingSystem.IsWindows())
+                    return null;
+#endif
                 var root = Path.GetPathRoot (bmi_name);
                 if (string.IsNullOrEmpty (root))
                     return null;

@@ -559,6 +559,7 @@
     <Compile Include="../../ArcFormats/NekoNyan/ArcDAT.cs" Link="Formats/NekoNyan/ArcDAT.cs" />
     <Compile Include="../../ArcFormats/NekoSDK/ArcDAT.cs" Link="Formats/NekoSDK/ArcDAT.cs" />
     <Compile Include="../../ArcFormats/NekoSDK/ArcPAK.cs" Link="Formats/NekoSDK/ArcPAK.cs" />
+    <Compile Include="../../ArcFormats/NekoSDK/ImageALP.cs" Link="Formats/NekoSDK/ImageALP.cs" />
     <Compile Include="../../ArcFormats/Nekopack/ArcDAT.cs" Link="Formats/Nekopack/ArcDAT.cs" />
     <Compile Include="../../ArcFormats/Nekopack/ArcNEKO.cs" Link="Formats/Nekopack/ArcNEKO.cs" />
     <Compile Include="../../ArcFormats/Nekopack/ArcNEKO2.cs" Link="Formats/Nekopack/ArcNEKO2.cs" />

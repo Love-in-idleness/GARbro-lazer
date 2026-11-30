@@ -160,7 +160,19 @@ namespace GameRes.Formats.Unity
 
         internal static byte[] UnpackLzma (byte[] input, int unpacked_size)
         {
-            throw new NotImplementedException();
+            if (input.Length < 5)
+                throw new InvalidFormatException();
+            var decoder = new SevenZip.Compression.LZMA.Decoder();
+            var props = new byte[5];
+            Buffer.BlockCopy (input, 0, props, 0, 5);
+            decoder.SetDecoderProperties (props);
+            var output_buffer = new byte[unpacked_size];
+            using (var src = new MemoryStream (input, 5, input.Length - 5, false))
+            using (var dst = new MemoryStream (output_buffer))
+            {
+                decoder.Code (src, dst, input.Length - 5, unpacked_size, null);
+                return output_buffer;
+            }
         }
 
         internal void DecryptAsset (byte[] data)

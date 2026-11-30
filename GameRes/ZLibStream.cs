@@ -154,7 +154,17 @@ namespace GameRes.Compression
 
         public override int Read (byte[] buffer, int offset, int count)
         {
-            return m_stream.Read (buffer, offset, count);
+            int total = 0;
+            while (count > 0)
+            {
+                int read = m_stream.Read (buffer, offset, count);
+                if (0 == read)
+                    break;
+                offset += read;
+                count -= read;
+                total += read;
+            }
+            return total;
         }
 
         public override int ReadByte ()

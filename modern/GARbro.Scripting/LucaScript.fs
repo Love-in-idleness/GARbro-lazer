@@ -50,7 +50,7 @@ module internal LucaData =
         if entries |> Array.distinctBy(fun e->e.Name) |> Array.length <> count then invalid "Duplicate Luca archive entry names."
         {Header=bytes[..headerSize-1];Index=index;Block=block;Entries=entries}
 
-    let profileEnc (profile:JsonNode) (key:string) = Encoding.GetEncoding(profile[key].GetValue<string>())
+    let profileEnc (profile:JsonNode) (key:string) = encodingByName (profile[key].GetValue<string>())
     let commands (data:byte[]) entryName (profile:JsonNode) (overrideEncoding:Encoding) (cancellation:CancellationToken) =
         let opcodes=profile["Opcodes"].AsArray()
         let layouts=profile["Parameters"].AsObject()
@@ -87,7 +87,7 @@ module internal LucaData =
             let fields=ResizeArray<Parameter>()
             let mutable steps=0
             let add kind value encoding target = fields.Add({Kind=kind;Value=value;Encoding=encoding;Target=target});value
-            let resolveEncoding = function "expression"->expressionEncoding | "text"->textEncoding | name->Encoding.GetEncoding(name)
+            let resolveEncoding = function "expression"->expressionEncoding | "text"->textEncoding | name->encodingByName name
             let readString prefixed (encoding:Encoding) =
                 let width=if encoding.CodePage=1200 || encoding.CodePage=1201 then 2 else 1
                 let count=if prefixed then int (values.ReadUInt16()) else -1
@@ -256,7 +256,7 @@ type LucaScript private () =
         let selectedEncoding=
             if not (isNull encoding) then encoding
             elif document["encoding"].GetValue<string>()="auto" then null
-            else Encoding.GetEncoding(document["encoding"].GetValue<string>())
+            else encodingByName (document["encoding"].GetValue<string>())
         let entries=document["entries"].AsArray()
         if entries.Count<>archive.Entries.Length then invalid "Luca JSON must preserve every archive entry."
         let buffers=ResizeArray<byte[]>()

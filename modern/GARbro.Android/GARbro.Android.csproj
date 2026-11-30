@@ -34,6 +34,8 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Android" />
     <AndroidAsset Include="../GameData/*" Link="GameData/%(Filename)%(Extension)" />
     <AndroidAsset Include="../../ArcFormats/Resources/*.lst" Link="GameData/%(Filename)%(Extension)" />
+    <AndroidAsset Include="../../ArcFormats/Resources/NCFileMap.dat" Link="GameData/NCFileMap.dat" />
+    <AndroidAsset Include="../../ArcFormats/Resources/NCFileMap.idx" Link="GameData/NCFileMap.idx" />
     <AndroidAsset Include="../../tests/fixtures/generated/**" Link="TestFixtures/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(GarbroAndroidTest)' == 'true'" />
   </ItemGroup>
   <Target Name="PrepareGarbroAndroidManifest" BeforeTargets="_GetAndroidPackageName;GetAndroidDependencies">

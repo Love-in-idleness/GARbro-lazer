@@ -16,6 +16,7 @@ namespace GameRes.Formats.Microsoft
     [Export(typeof(ArchiveFormat))]
     public sealed class CabOpener : ArchiveFormat
     {
+        static CabOpener() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         public override string Tag => "CAB";
         public override string Description => "Microsoft cabinet archive";
         public override uint Signature => 0x4643534D;
