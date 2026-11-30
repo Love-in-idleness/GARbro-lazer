@@ -18,6 +18,19 @@
     <PackageReference Include="K4os.Compression.LZ4" />
     <Compile Include="../../ArcFormats/Strings/arcStrings.Designer.cs" Link="Strings/arcStrings.Designer.cs" />
     <EmbeddedResource Include="../../ArcFormats/Strings/*.resx" LinkBase="Strings" />
+    <EmbeddedResource Include="../../ArcFormats/Abogado/keytable.dat" LogicalName="GameRes.Formats.Abogado.keytable.dat" />
+    <EmbeddedResource Include="../../ArcFormats/Unity/strings.dat" LogicalName="GameRes.Formats.Unity.strings.dat" />
+    <EmbeddedResource Include="../../ArcFormats/Softpal/WaveTable1" LogicalName="GameRes.Formats.Softpal.WaveTable1" />
+    <EmbeddedResource Include="../../ArcFormats/Softpal/WaveTable2" LogicalName="GameRes.Formats.Softpal.WaveTable2" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/ImgControlTable1" LogicalName="GameRes.Formats.ScrPlayer.ImgControlTable1" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/ImgControlTable2" LogicalName="GameRes.Formats.ScrPlayer.ImgControlTable2" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/ImgDeltaTable2" LogicalName="GameRes.Formats.ScrPlayer.ImgDeltaTable2" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/ImgControlTable32" LogicalName="GameRes.Formats.ScrPlayer.ImgControlTable32" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/IColorBitsTable1" LogicalName="GameRes.Formats.ScrPlayer.IColorBitsTable1" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/IColorBitsTable2" LogicalName="GameRes.Formats.ScrPlayer.IColorBitsTable2" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/IControlTable1" LogicalName="GameRes.Formats.ScrPlayer.IControlTable1" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/IControlTable2" LogicalName="GameRes.Formats.ScrPlayer.IControlTable2" />
+    <EmbeddedResource Include="../../ArcFormats/ScrPlayer/IControlTable32" LogicalName="GameRes.Formats.ScrPlayer.IControlTable32" />
     <Content Include="../GameData/Formats.json.gz" Link="GameData/Formats.json.gz" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../GameData/schemes.json" Link="GameData/schemes.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../ArcFormats/Resources/*.lst" Link="GameData/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
