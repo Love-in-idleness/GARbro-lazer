@@ -8,6 +8,7 @@ namespace GARbro.Desktop;
 
 sealed class SchemePicker : StackPanel
 {
+    public TextBox Search { get; private set; }
     public ListBox List { get; } = new() { Name = "GameSchemeList", Height = 230 };
     public UiChoice Choice => List.SelectedItem as UiChoice;
 
@@ -24,6 +25,7 @@ sealed class SchemePicker : StackPanel
         var values = new[] { "" }.Concat(schemes).Distinct(StringComparer.Ordinal)
             .Select(value => new UiChoice(value, Label(text, value))).ToArray();
         var search = new TextBox { Name = "GameSchemeSearch", PlaceholderText = text["GameSchemeSearch"] };
+        Search = search;
         Avalonia.Automation.AutomationProperties.SetName(search, text["GameSchemeSearch"]);
         Avalonia.Automation.AutomationProperties.SetName(List, text["Scheme"]);
         List.ItemTemplate = new FuncDataTemplate<UiChoice>((item, _) => new TextBlock

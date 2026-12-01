@@ -89,6 +89,24 @@ internal static partial class Program
 
     static void ShowHelp(string command)=>Console.WriteLine(text[string.IsNullOrEmpty(command)?"Cli.Help":"Cli.Help."+command]);
 
+    static string FormatProbeLine(string file, object details)
+    {
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(details, Json));
+        var root = doc.RootElement;
+        string type = root.TryGetProperty("type", out var t) ? t.GetString() : "resource";
+        string format = root.TryGetProperty("format", out var f) ? f.GetString() : "unknown";
+        var parts = new List<string> { type };
+        if (root.TryGetProperty("width", out var w) && root.TryGetProperty("height", out var h))
+            parts.Add($"{w.GetInt64()}x{h.GetInt64()}");
+        if (root.TryGetProperty("bitsPerPixel", out var bpp))
+            parts.Add($"{bpp.GetInt32()}-bit");
+        if (root.TryGetProperty("sampleRate", out var sr))
+            parts.Add($"{sr.GetInt64()} Hz");
+        if (root.TryGetProperty("channels", out var ch))
+            parts.Add($"{ch.GetInt32()} ch");
+        return $"{file}: {format} ({string.Join(", ", parts)})";
+    }
+
     static string FormatId(FormatInfo format) => format == null ? null : format.Assembly + ":" + format.Class;
 
     static FormatInfo InputReader(string selector, string requiredType)
@@ -278,7 +296,7 @@ internal static partial class Program
             {
                 var details = ArchiveService.ProbeResource(file, provider, formatId);
                 results.Add(details);
-                if (!json) Console.WriteLine(JsonSerializer.Serialize(details, Json));
+                if (!json) Console.WriteLine(FormatProbeLine(file, details));
             }
             foreach (var file in inputs)
             {
@@ -309,7 +327,11 @@ internal static partial class Program
                         else
                         {
                             results.Add(new { input = file, format = archive.Tag, entries = archive.Entries });
-                            if (!json) foreach (var entry in archive.Entries) Console.WriteLine($"{entry.Size, 12}\t{entry.Name}");
+                            if (!json)
+                            {
+                                if (inputs.Count > 1) Console.WriteLine($"==> {file} ({archive.Tag})");
+                                foreach (var entry in archive.Entries) Console.WriteLine($"{entry.Size, 12}\t{entry.Name}");
+                            }
                         }
                     }
                 }

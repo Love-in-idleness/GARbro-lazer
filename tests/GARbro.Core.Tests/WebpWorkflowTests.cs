@@ -77,4 +77,20 @@ public sealed class WebpWorkflowTests
     [InlineData("extract input.xfl -o --nested")]
     [InlineData("--image-format webp")]
     public void CliRejectsConflictingOrIgnoredOptions(string args)=>Assert.Throws<ArgumentException>(()=>CliArguments.Parse(args.Split(' ')));
+
+    [Fact]
+    public void CliShortAliasesAndTypoSuggestionsWork()
+    {
+        var parsed = CliArguments.Parse(new[] { "extract", "-r", "-f", "XFL", "-e", "shift_jis", "-o", "out", "dir" });
+        Assert.Contains("--recursive", parsed.Flags);
+        Assert.Equal("XFL", parsed.Values["--format"]);
+        Assert.Equal("shift_jis", parsed.Values["--encoding"]);
+        Assert.Equal("out", parsed.Values["--output"]);
+        Assert.Contains("--version", CliArguments.Parse(new[] { "-V" }).Flags);
+
+        var cmdErr = Assert.Throws<ArgumentException>(() => CliArguments.Parse(new[] { "extarct", "a.xfl" }));
+        Assert.Contains("Did you mean 'extract'?", cmdErr.Message);
+        var optErr = Assert.Throws<ArgumentException>(() => CliArguments.Parse(new[] { "extract", "a.xfl", "--scheem", "none", "-o", "out" }));
+        Assert.Contains("Did you mean '--scheme'?", optErr.Message);
+    }
 }

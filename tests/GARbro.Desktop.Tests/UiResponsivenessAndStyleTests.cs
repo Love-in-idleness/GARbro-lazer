@@ -213,6 +213,52 @@ public sealed class UiResponsivenessAndStyleTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task KeyboardFocusSortIndicatorAndFilteredStatusWork()
+    {
+        string root = Directory.CreateTempSubdirectory("garbro-ux-ergonomics-").FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "colors-rgba.png"), Path.Combine(root, "sample.png"));
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello");
+        var store = new SettingsStore(Path.Combine(root, "settings.json"));
+        store.Save(new AppSettings { Language = "en-US", Theme = "light", DynamicColors = false });
+        var window = new MainWindow(store);
+        window.Show();
+        try
+        {
+            await window.LoadArchiveAsync(root);
+            var headers = window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("columnHeader")).ToArray();
+            var sorted = Assert.Single(headers, b => b.Classes.Contains("sorted"));
+            Assert.Contains("↑", sorted.Content as string);
+            sorted.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.Contains("↓", sorted.Content as string);
+
+            var primary = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+            var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "Search");
+            var path = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "Location");
+
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F, KeyModifiers = primary });
+            Assert.True(search.IsFocused);
+            search.Text = "sample";
+            await Until(() => window.VisibleEntryCount == 1);
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), tb => tb.Text?.Contains("1 / 3") == true);
+
+            search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+            await Until(() => string.IsNullOrEmpty(search.Text) && window.VisibleEntryCount == 3);
+
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.L, KeyModifiers = primary });
+            Assert.True(path.IsFocused);
+
+            var navButtons = window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("navigationItem")).ToArray();
+            Assert.Single(navButtons, b => b.Classes.Contains("selected"));
+        }
+        finally
+        {
+            window.Close();
+            Directory.Delete(root, true);
+        }
+    }
+
     [Fact]
     public void PlainTextProbeThrowsUnknownFormatNotObjectDisposed()
     {

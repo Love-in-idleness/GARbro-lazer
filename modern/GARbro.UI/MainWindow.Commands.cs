@@ -540,6 +540,11 @@ public sealed partial class MainWindow
     async void OnKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Handled || e.Key is Key.ImeProcessed or Key.DeadCharProcessed) return;
+        var primary = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (e.KeyModifiers == primary && e.Key == Key.F && search.IsEnabled)
+        { search.Focus(); search.SelectAll(); e.Handled = true; return; }
+        if (e.KeyModifiers == primary && e.Key == Key.L && path.IsEnabled)
+        { path.Focus(); path.SelectAll(); e.Handled = true; return; }
         bool editing = e.Source is Control source && (source is TextBox || source.FindAncestorOfType<TextBox>() != null);
         // Let editors and IMEs own typing, composition and standard edit/navigation keys.
         if (editing && (e.KeyModifiers.HasFlag(KeyModifiers.Alt) || e.Key is Key.A or Key.C or Key.V or Key.X or Key.Z or Key.Y or Key.Enter or Key.Escape or Key.Back or Key.Delete or Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown ||

@@ -41,7 +41,14 @@ public static class Dialogs
     }
     public static TextBlock Label(DesktopText text, string key) => new() { Text = text[key], TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     public static Button Button(DesktopText text, string key, Action clicked)
-    { var b = new Button { Content = text[key] }; if (key is "Save" or "Start" or "Create" or "Confirm") b.Classes.Add("primary"); b.Click += (_, _) => clicked(); return b; }
+    {
+        var b = new Button { Content = text[key] };
+        if (key is "Save" or "Start" or "Create" or "Confirm") b.Classes.Add("primary");
+        if (key is "Cancel" or "Close") b.IsCancel = true;
+        if (key == "Confirm") b.IsDefault = true;
+        b.Click += (_, _) => clicked();
+        return b;
+    }
     public static StackPanel Panel() => new() { Margin = new Avalonia.Thickness(18), Spacing = 10 };
     public static Control Frame(AppWindow window, StackPanel body, params Button[] buttons)
     {
@@ -52,6 +59,8 @@ public static class Dialogs
     public static async Task<string> Input(AppWindow owner, DesktopText text, string title, string initial)
     {
         var window = Window(text, title, 520, 240); var body = Panel(); var input = new TextBox { Text = initial }; body.Children.Add(input);
+        input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; window.Close(input.Text); } };
+        window.Opened += (_, _) => { input.Focus(); input.SelectAll(); };
         window.Content = Frame(window, body, Button(text, "Save", () => window.Close(input.Text)), Button(text, "Cancel", () => window.Close()));
         return await window.ShowDialog<string>(owner);
     }
@@ -64,7 +73,7 @@ public static class Dialogs
     public static async Task<string> Parameters(AppWindow owner, DesktopText text, string json, string notice, string[] schemes = null)
     {
         var window = Window(text, "MissingOptions"); var body = Panel(); body.Children.Add(new TextBlock { Text = text.ErrorMessage(notice), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-        var form = new ParameterForm(text, json, schemes); body.Children.Add(form); var error = new TextBlock(); body.Children.Add(error);
+        var form = new ParameterForm(text, json, schemes); body.Children.Add(form); var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "error" } }; body.Children.Add(error);
         window.Content = Frame(window, body, Button(text, "Save", () => { try { window.Close(form.Value()); } catch (Exception e) { error.Text = text["Error"] + ": " + text.ErrorMessage(e.Message); } }), Button(text, "Cancel", () => window.Close()));
         return await window.ShowDialog<string>(owner);
     }
@@ -77,6 +86,8 @@ public static class Dialogs
         var apply = Button(text, "Confirm", () => window.Close(picker.Choice));
         apply.IsEnabled = picker.Choice != null;
         picker.List.SelectionChanged += (_, _) => apply.IsEnabled = picker.Choice != null;
+        picker.List.DoubleTapped += (_, _) => { if (picker.Choice != null) window.Close(picker.Choice); };
+        window.Opened += (_, _) => picker.Search.Focus();
         window.Content = Frame(window, body, apply, Button(text, "Cancel", () => window.Close()));
         return window.ShowDialog<UiChoice>(owner);
     }
@@ -89,22 +100,24 @@ public static class Dialogs
         var category = new ComboBox { Name = "InputFormatKind", ItemsSource = groups, DisplayMemberBinding = new Binding(nameof(UiChoice.Label)), SelectedIndex = 0 };
         var search = new TextBox { Name = "InputFormatSearch", PlaceholderText = text["Search"] };
         var list = new ListBox { Name = "InputFormatList", Height = 240 };
-        var apply = Button(text, "Confirm", () =>
-        {
-            if (list.SelectedItem is UiChoice selected) window.Close(catalog.First(f => f.Id == selected.Value));
-        });
+        void Accept() { if (list.SelectedItem is UiChoice selected) window.Close(catalog.First(f => f.Id == selected.Value)); }
+        var apply = Button(text, "Confirm", Accept);
         void Refresh()
         {
             string type = ((UiChoice)category.SelectedItem).Value;
-            list.ItemsSource = catalog.Where(f => f.Type == type)
+            var matches = catalog.Where(f => f.Type == type)
                 .Select(f => new UiChoice(f.Id, f.Tag + " · " + f.Description + " · " + string.Join(", ", f.Extensions)))
                 .Where(f => f.Label.Contains(search.Text ?? "", StringComparison.OrdinalIgnoreCase)).ToArray();
+            list.ItemsSource = matches;
+            if (matches.Length == 1) list.SelectedItem = matches[0];
             apply.IsEnabled = list.SelectedItem != null;
         }
         list.DisplayMemberBinding = new Binding(nameof(UiChoice.Label));
         list.SelectionChanged += (_, _) => apply.IsEnabled = list.SelectedItem != null;
+        list.DoubleTapped += (_, _) => Accept();
         category.SelectionChanged += (_, _) => Refresh();
         search.TextChanged += (_, _) => Refresh();
+        window.Opened += (_, _) => search.Focus();
         body.Children.Add(category); body.Children.Add(search); body.Children.Add(list);
         Refresh();
         window.Content = Frame(window, body, apply, Button(text, "Cancel", () => window.Close()));
@@ -116,13 +129,14 @@ public static class Dialogs
         var window = Window(text, "JumpToOffset", 440, 245);
         var body = Panel();
         var input = new TextBox { Name = "HexOffset", Text = current.ToString("X", CultureInfo.InvariantCulture) };
-        var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "error" } };
         void Jump()
         {
             if (PreviewOffset.ParseHex(input.Text) is long offset) window.Close(offset);
             else error.Text = text["InvalidHexOffset"];
         }
         input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Jump(); } };
+        window.Opened += (_, _) => { input.Focus(); input.SelectAll(); };
         body.Children.Add(Label(text, "HexOffsetHint")); body.Children.Add(input); body.Children.Add(error);
         window.Content = Frame(window, body, Button(text, "Confirm", Jump), Button(text, "Cancel", () => window.Close()));
         return window.ShowDialog<long?>(owner);
@@ -174,7 +188,7 @@ public static class Dialogs
         conversion.Changed+=()=>discardMedia.IsEnabled=conversion.HasConversion;body.Children.Add(discardMedia);
         body.Children.Add(new TextBlock {Text=text["SourceMediaPreserved"],TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"muted"}});
         var offset=new CheckBox {Content=text["AdjustOffset"],IsChecked=false};advanced.Children.Add(offset);
-        body.Children.Add(new Expander {Header=text["ResourceTypes"],Content=advanced,HorizontalAlignment=HorizontalAlignment.Stretch});var error=new TextBlock {TextWrapping=Avalonia.Media.TextWrapping.Wrap};body.Children.Add(error);
+        body.Children.Add(new Expander {Header=text["ResourceTypes"],Content=advanced,HorizontalAlignment=HorizontalAlignment.Stretch});var error=new TextBlock {TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"error"}};body.Children.Add(error);
         window.Content=Frame(window,body,Button(text,"Start",()=>
         {
             try
@@ -231,7 +245,7 @@ public static class Dialogs
         var discard = new CheckBox { Name = "PackingDiscardOriginalMedia", IsEnabled = false, Content = Label(text, "PackingDiscardOriginalMedia") };
         media.Changed += () => { discard.IsEnabled = media.HasConversion; if (!discard.IsEnabled) discard.IsChecked = false; };
         body.Children.Add(discard); body.Children.Add(new TextBlock { Text = text["PackingConversionHint"], TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "muted" } });
-        body.Children.Add(Label(text, "Overwrite")); var overwrite = Overwrite(text); body.Children.Add(overwrite); var error = new TextBlock(); body.Children.Add(error);
+        body.Children.Add(Label(text, "Overwrite")); var overwrite = Overwrite(text); body.Children.Add(overwrite); var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "error" } }; body.Children.Add(error);
         window.Content = Frame(window, body, Button(text, "Create", () =>
         {
             try
@@ -254,7 +268,7 @@ public static class Dialogs
         var discard=new CheckBox {Content=new TextBlock {Text=text[offerScripts?"DiscardOriginalCopies":"DiscardOriginalMedia"],TextWrapping=Avalonia.Media.TextWrapping.Wrap},IsChecked=true};body.Children.Add(discard);
         conversion.Changed+=()=>discard.IsEnabled=conversion.HasConversion;
         body.Children.Add(new TextBlock {Text=text["SourceMediaPreserved"],TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"muted"}});
-        body.Children.Add(Label(text,"Overwrite"));var overwrite=Overwrite(text);body.Children.Add(overwrite);var error=new TextBlock {TextWrapping=Avalonia.Media.TextWrapping.Wrap};body.Children.Add(error);
+        body.Children.Add(Label(text,"Overwrite"));var overwrite=Overwrite(text);body.Children.Add(overwrite);var error=new TextBlock {TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"error"}};body.Children.Add(error);
         window.Content=Frame(window,body,Button(text,"Start",()=>
         {
             if(!Path.IsPathFullyQualified(PathValue(path)??"")){error.Text=text["SelectOutput"];return;}

@@ -57,6 +57,7 @@ public sealed partial class MainWindow : AppWindow
     Button jumpToOffset;
     readonly Slider position = new() { Minimum = 0, Maximum = 1 }, volume = new() { Minimum = 0, Maximum = 1, Value = 1 };
     readonly TextBlock playbackInfo = new();
+    readonly Dictionary<string, (Button Button, string Key)> sortHeaders = new(StringComparer.Ordinal);
     readonly Expander advanced = new();
     readonly CancellationTokenSource lifetime = new();
     List<ResourceLocation> history => currentTab.History;
@@ -109,6 +110,7 @@ public sealed partial class MainWindow : AppWindow
             var navigationContent = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
             navigationContent.Children.Add(MaterialIcons.Create(key)); var caption = Label(key); caption.FontSize = 12; navigationContent.Children.Add(caption);
             var button = new Button { Content = navigationContent, HorizontalAlignment = HorizontalAlignment.Stretch, Classes = { "navigationItem" } };
+            button.Classes.Set("selected", key == compactPanel);
             button.Bind(ToolTip.TipProperty, Bind(key));
             button.Click += (_, _) => { compactPanel = key; ArrangeBrowser(); foreach (var child in compactNavigation.Children.OfType<Button>()) child.Classes.Set("selected", ReferenceEquals(child, button)); }; Grid.SetColumn(button, compactNavigation.Children.Count); compactNavigation.Children.Add(button);
         }
@@ -117,13 +119,45 @@ public sealed partial class MainWindow : AppWindow
         heading.Children.Add(menu); BuildMenus();
         var operations = new StackPanel { Spacing = 8 };
         operations.Children.Add(BuildTabs());
-        foreach (string key in new[] { "Back", "Forward", "Parent", "Open", "OpenFolder" }) toolbar.Children.Add(IconButton(key));
+        foreach (string key in new[] { "Back", "Forward", "Parent" }) toolbar.Children.Add(IconButton(key));
+        toolbar.Children.Add(new Border { Classes = { "toolbarSeparator" } });
+        foreach (string key in new[] { "Open", "OpenFolder" }) toolbar.Children.Add(IconButton(key));
+        toolbar.Children.Add(new Border { Classes = { "toolbarSeparator" } });
         var archiveActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = toolbar.ItemSpacing };
         foreach (string key in ArchiveCommands) archiveActions.Children.Add(IconButton(key));
         toolbar.Children.Add(archiveActions);
+        toolbar.Children.Add(new Border { Classes = { "toolbarSeparator" } });
         toolbar.Children.Add(IconButton("Cancel"));
         search.Bind(TextBox.PlaceholderTextProperty, Bind("Search")); operations.Children.Add(toolbar);
-        path.KeyDown += async (_, e) => { if (!busy && e.Key == Key.Enter) { e.Handled = true; await Guard(() => NavigateInput(path.Text)); } };
+        search.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                if (!string.IsNullOrEmpty(search.Text)) search.Text = "";
+                if (files.IsEnabled) files.Focus();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && files.IsEnabled && files.ItemCount > 0)
+            {
+                if (files.SelectedIndex < 0) files.SelectedIndex = 0;
+                files.Focus();
+                e.Handled = true;
+            }
+        };
+        path.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                path.Text = LocationText(CurrentLocation);
+                if (files.IsEnabled) files.Focus();
+                e.Handled = true;
+            }
+            else if (!busy && e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                await Guard(() => NavigateInput(path.Text));
+            }
+        };
         var locationRow = new Grid { ColumnDefinitions = new("*,220"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 8, RowSpacing = 8 };
         locationRow.Children.Add(path); Grid.SetColumn(search, 1); locationRow.Children.Add(search); operations.Children.Add(locationRow);
         var advancedContent = new StackPanel { Spacing = 6 };
@@ -134,15 +168,16 @@ public sealed partial class MainWindow : AppWindow
         advancedContent.Children.Add(keyRow); advancedContent.Children.Add(options);
         advanced.Bind(Expander.HeaderProperty, Bind("Advanced")); advanced.Content = advancedContent; operations.Children.Add(advanced);
         Grid.SetRow(operations, 2); layout.Children.Add(operations);
-        var folderPanel = new DockPanel(); var foldersLabel = Label("Folders"); DockPanel.SetDock(foldersLabel, Dock.Top);
+        var folderPanel = new DockPanel(); var foldersLabel = Label("Folders"); foldersLabel.Classes.Add("sectionTitle"); DockPanel.SetDock(foldersLabel, Dock.Top);
         folderPanel.Children.Add(foldersLabel); folderPanel.Children.Add(folders); browser.Children.Add(folderPanel);
         var list = new Grid { RowDefinitions = new("Auto,*"), RowSpacing = 6 };
         var headings = new Grid { ColumnDefinitions = new("*,140,90"), Margin = new Thickness(10, 0) };
         foreach (var item in new[] { ("Name", 0), ("Type", 1), ("Size", 2) })
         {
-            var label = new Button { Classes = { "columnHeader" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
-            label.Bind(ContentControl.ContentProperty, Bind(item.Item1));
-            string sort = item.Item1.ToLowerInvariant(); label.Click += (_, _) => SetSort(sort);
+            var label = new Button { Classes = { "columnHeader" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = item.Item2 == 2 ? HorizontalAlignment.Right : HorizontalAlignment.Left };
+            string sort = item.Item1.ToLowerInvariant();
+            sortHeaders[sort] = (label, item.Item1);
+            label.Click += (_, _) => SetSort(sort);
             Grid.SetColumn(label, item.Item2); headings.Children.Add(label);
         }
         headings.SizeChanged+=(_,_)=>FitFileColumns(headings,headings.Children[1],files.Bounds.Width);
@@ -156,9 +191,9 @@ public sealed partial class MainWindow : AppWindow
             name.Children.Add(MaterialIcons.Create(entry.IsDirectory ? "Folders" : entry.Type switch { "image" => "Images", "audio" => "Audio", "video" => "Video", "script" => "Text", "archive" => "Process", _ => "Other" }, 20));
             var filename = new TextBlock { Name="EntryFilename",Text = entry.DisplayName, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(filename, 1); name.Children.Add(filename); row.Children.Add(name);
             ToolTip.SetTip(name, entry.DisplayName);
-            var kind = new TextBlock { Text = entry.IsDirectory ? Text["Folder"] : ResourceType(entry), Opacity = .65, FontSize = 12 };
+            var kind = new TextBlock { Text = entry.IsDirectory ? Text["Folder"] : ResourceType(entry), Opacity = .65, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(kind, 1); row.Children.Add(kind);
-            var size = new TextBlock { Text = entry.IsDirectory ? "" : FormatSize(entry.Size), HorizontalAlignment = HorizontalAlignment.Right, FontSize = 12 };
+            var size = new TextBlock { Text = entry.IsDirectory ? "" : FormatSize(entry.Size), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
             Grid.SetColumn(size, 2); row.Children.Add(size);
             row.SizeChanged+=(_,_)=>FitFileColumns(row,kind,files.Bounds.Width);return row;
         });
@@ -193,8 +228,9 @@ public sealed partial class MainWindow : AppWindow
         fileEmpty.Children.Add(MaterialIcons.Create("OpenFolder", 48)); fileEmpty.Children.Add(emptyTitle); fileEmpty.Children.Add(emptyBody);
         foreach (string key in new[] { "Open", "OpenFolder" }) { var button = Button(key); button.Name = null; if (key == "Open") button.Classes.Add("primary"); emptyActions.Children.Add(button); }
         fileEmpty.Children.Add(emptyActions); Grid.SetRow(fileEmpty, 1); list.Children.Add(fileEmpty); Grid.SetColumn(list, 1); browser.Children.Add(list);
-        var previewPanel = new Grid { RowDefinitions = new("Auto,Auto,*"), RowSpacing = 8 };
-        previewPanel.Children.Add(Label("Preview")); Grid.SetRow(previewInfo, 1); previewPanel.Children.Add(previewInfo);
+        var previewPanel = new Grid { RowDefinitions = new("Auto,Auto,*"), RowSpacing = 6 };
+        var previewLabel = Label("Preview"); previewLabel.Classes.Add("sectionTitle"); previewLabel.Margin = new Thickness(4, 0, 0, 0);
+        previewPanel.Children.Add(previewLabel); Grid.SetRow(previewInfo, 1); previewPanel.Children.Add(previewInfo);
         var content = new Grid { ClipToBounds = true }; imageScroll.Content = new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = image }; content.Children.Add(imageScroll); content.Children.Add(text); previewPrompt.Bind(TextBlock.TextProperty, Bind("SelectPreview")); content.Children.Add(previewPrompt);
         BuildPlayback(); DockPanel.SetDock(audioControls, Dock.Bottom);
         var previewStack = new DockPanel(); DockPanel.SetDock(pageControls, Dock.Bottom); previewStack.Children.Add(pageControls); previewStack.Children.Add(content);
@@ -215,6 +251,7 @@ public sealed partial class MainWindow : AppWindow
             else if (!secondMenuRow && menu.Parent == layout)
             { layout.Children.Remove(menu); Grid.SetRow(menu, 0); Grid.SetColumn(menu, 1); heading.Children.Add(menu); }
             menu.Spacing = narrow ? 0 : 2; locationRow.ColumnDefinitions = new(narrow ? "*" : "*,220");
+            foreach (var sep in toolbar.Children.OfType<Border>()) sep.IsVisible = !narrow;
             Grid.SetColumn(search, narrow ? 0 : 1); Grid.SetRow(search, narrow ? 1 : 0); search.Width = narrow ? double.NaN : 220;
             ArrangeBrowser();
         };
@@ -317,7 +354,16 @@ public sealed partial class MainWindow : AppWindow
         ToolTip.SetTip(button, CommandTip(key)); button.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Bind(key)); return button;
     }
     static Control GearIcon() => new PathIcon { Width = 20, Height = 20, Data = Geometry.Parse("M10,0 L14,0 L15,3 L18,4 L21,3 L24,7 L22,10 L22,13 L24,16 L21,20 L18,19 L15,21 L14,24 L10,24 L9,21 L6,19 L3,20 L0,16 L2,13 L2,10 L0,7 L3,3 L6,4 L9,3 Z M12,7 A5,5 0 1 0 12,17 A5,5 0 1 0 12,7") };
-    static string FormatSize(long n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024d).ToString("F1") + " KiB" : (n / 1048576d).ToString("F1") + " MiB";
+    static string FormatSize(long n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024d).ToString("F1") + " KiB" : n < 1073741824 ? (n / 1048576d).ToString("F1") + " MiB" : (n / 1073741824d).ToString("F2") + " GiB";
+    void UpdateSortHeaders()
+    {
+        foreach (var pair in sortHeaders)
+        {
+            bool active = Settings.Sort == pair.Key;
+            pair.Value.Button.Content = active ? Text[pair.Value.Key] + (Settings.SortDescending ? " ↓" : " ↑") : Text[pair.Value.Key];
+            pair.Value.Button.Classes.Set("sorted", active);
+        }
+    }
     string ResourceType(BrowserEntry e) => typeOverrides.GetValueOrDefault(e.Name, e.Type) switch { "image" => Text["Images"], "audio" => Text["Audio"], "video" => Text["Video"], "script" => Text["Scripts"], "archive" => Text["Archives"], "binary" => Text["Binary"], _ => Text["OtherType"] };
 
     internal async Task<T> Request<T>(WorkerRequest request, CancellationToken cancellation = default, IProgress<ExtractionProgress> updates = null)
@@ -460,7 +506,12 @@ public sealed partial class MainWindow : AppWindow
     }
     void UpdateListingStatus()
     {
-        if (listing != null) status.Text = (listing.Physical ? Text["Folders"] : listing.Tag == "media" ? Text["Media"] : listing.Tag) + " · " + (listing.Entries.Length == 1 ? Text["OneEntry"] : Text.Format("EntryCount", listing.Entries.Length));
+        if (listing == null) return;
+        string scope = listing.Physical ? Text["Folders"] : listing.Tag == "media" ? Text["Media"] : listing.Tag;
+        string count = !string.IsNullOrEmpty(search.Text) && files.ItemCount != listing.Entries.Length
+            ? $"{files.ItemCount} / {listing.Entries.Length}"
+            : listing.Entries.Length == 1 ? Text["OneEntry"] : Text.Format("EntryCount", listing.Entries.Length);
+        status.Text = scope + " · " + count;
     }
     sealed record FolderNode(string Title, ResourceLocation Location, bool Child = false);
     void BuildFolders()
@@ -528,6 +579,7 @@ public sealed partial class MainWindow : AppWindow
             currentTab.Focused = selectedEntry?.Name;
             UpdateTabHeaders();
             fileEmpty.IsVisible=rows.Length==0;UpdateCommands();
+            if (!busy && !loading) UpdateListingStatus();
             if (updatePreview && restoring == null && previewEntry?.Name != (selectedEntry?.IsDirectory == false ? selectedEntry.Name : null))
                 _ = PreviewSelection();
         }
@@ -658,7 +710,7 @@ public sealed partial class MainWindow : AppWindow
             Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         if (languageChanged && !busy && !loading) UpdateListingStatus();
         ApplyShortcutBindings(); if (save) store.Save(Settings); BuildMenus(); files.ContextMenu = BuildContextMenu();
-        RefreshFiles(); BuildFolders(); UpdateTabHeaders();
+        UpdateSortHeaders(); RefreshFiles(); BuildFolders(); UpdateTabHeaders();
     }
     void ApplyPreviewWrap()
     {
