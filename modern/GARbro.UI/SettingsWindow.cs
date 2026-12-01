@@ -117,7 +117,7 @@ public sealed class SettingsWindow : AppWindow
                         }
                         else invalidFields[key] = text.ParameterName(setting.Name, setting.Label);
                     }
-                    combo.SelectionChanged += (_, _) => ApplyEncoding(combo.SelectedItem?.ToString());
+                    combo.SelectionChanged += (_, _) => { if (combo.SelectedItem != null) ApplyEncoding(combo.SelectedItem.ToString()); };
                     combo.PropertyChanged += (_, e) => { if (e.Property == ComboBox.TextProperty) ApplyEncoding(combo.Text); };
                 }
                 else

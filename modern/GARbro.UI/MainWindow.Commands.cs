@@ -208,8 +208,7 @@ public sealed partial class MainWindow
     }
     async Task OpenWithFormat(bool selectedOnly)
     {
-        navigationCancellation?.Cancel();
-        previewCancellation?.Cancel();
+        if (loading) navigationCancellation?.Cancel();
         string input = selectedOnly ? Path.Combine(listing.Location.RootPath, ((BrowserEntry)files.SelectedItem).Name) : null;
         string filename = input == null ? null : Path.GetFileName(UiPlatform.Storage.DisplayPath(input));
         var origin = currentTab;

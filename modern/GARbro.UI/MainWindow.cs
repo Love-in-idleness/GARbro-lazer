@@ -40,8 +40,7 @@ public sealed partial class MainWindow : AppWindow
     readonly ListBox folders = new() { Name = "Folders" };
     readonly ListBox files = new() { Name = "Files", SelectionMode = SelectionMode.Multiple, ItemsSource = Array.Empty<BrowserEntry>(), IsEnabled = false };
     readonly Image image = new() { Name = "PreviewImage", Stretch = Stretch.Uniform };
-    readonly ScrollViewer imageScroll = new() {HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};
-    readonly Border imageFrame = new() { CornerRadius = new CornerRadius(12), ClipToBounds = true };
+    readonly ScrollViewer imageScroll = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, CornerRadius = new CornerRadius(12), ClipToBounds = true };
     readonly StackPanel encodingControls = new() { Spacing = 6, IsVisible = false };
     readonly ComboBox previewEncoding = new() { Name = "PreviewEncoding", ItemsSource = new[] { "auto", "gbk", "shift_jis", "utf-8", "utf-16", "gb18030", "big5" }, SelectedIndex = 0, MinWidth = 115 };
     readonly Grid browser = new() { ColumnDefinitions = new("180,*,350"), ColumnSpacing = 14 };
@@ -64,7 +63,7 @@ public sealed partial class MainWindow : AppWindow
     List<ResourceLocation> roots => currentTab.Roots;
     Dictionary<string, string> typeOverrides => currentTab.Types;
     readonly Dictionary<string, Dictionary<string, string>> sessionOptions = new(StringComparer.Ordinal);
-    CancellationTokenSource active, previewCancellation, navigationCancellation, filterCancellation, prewarmCancellation;
+    CancellationTokenSource active, previewCancellation, navigationCancellation, filterCancellation;
     int navigationGeneration, filterGeneration;
     bool loading, changingEncoding, updatingRows;
     readonly PreviewMemoryCache previewCache = new(64L << 20);
@@ -185,7 +184,6 @@ public sealed partial class MainWindow : AppWindow
         files.SelectionChanged += async (_, _) =>
         {
             if (updatingRows) return;
-            if (loading) navigationCancellation?.Cancel();
             currentTab.Selection = files.SelectedItems.Cast<BrowserEntry>().Select(e => e.Name).ToArray();
             currentTab.Focused = (files.SelectedItem as BrowserEntry)?.Name;
             UpdateTabHeaders(); UpdateCommands();
@@ -197,7 +195,7 @@ public sealed partial class MainWindow : AppWindow
         fileEmpty.Children.Add(emptyActions); Grid.SetRow(fileEmpty, 1); list.Children.Add(fileEmpty); Grid.SetColumn(list, 1); browser.Children.Add(list);
         var previewPanel = new Grid { RowDefinitions = new("Auto,Auto,*"), RowSpacing = 8 };
         previewPanel.Children.Add(Label("Preview")); Grid.SetRow(previewInfo, 1); previewPanel.Children.Add(previewInfo);
-        var content = new Grid { ClipToBounds = true }; imageScroll.Content = new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = image }; imageFrame.Child = imageScroll; content.Children.Add(imageFrame); content.Children.Add(text); previewPrompt.Bind(TextBlock.TextProperty, Bind("SelectPreview")); content.Children.Add(previewPrompt);
+        var content = new Grid { ClipToBounds = true }; imageScroll.Content = new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = image }; content.Children.Add(imageScroll); content.Children.Add(text); previewPrompt.Bind(TextBlock.TextProperty, Bind("SelectPreview")); content.Children.Add(previewPrompt);
         BuildPlayback(); DockPanel.SetDock(audioControls, Dock.Bottom);
         var previewStack = new DockPanel(); DockPanel.SetDock(pageControls, Dock.Bottom); previewStack.Children.Add(pageControls); previewStack.Children.Add(content);
         previewStack.Children.Insert(0, audioControls);
@@ -256,10 +254,10 @@ public sealed partial class MainWindow : AppWindow
         });
         KeyDown += OnKeyDown; WaylandTextInput.Attach(this); ApplySettings(false);
         status.Text = store.LoadError == null ? Text["Welcome"] : Text["Error"] + ": " + Text.ErrorMessage(store.LoadError);
-        text.IsVisible = imageFrame.IsVisible = progress.IsVisible = false;
+        text.IsVisible = imageScroll.IsVisible = progress.IsVisible = false;
         Closed += (_, _) =>
         {
-            isClosed = true; lifetime.Cancel(); browsingReady?.TrySetCanceled(lifetime.Token); active?.Cancel(); navigationCancellation?.Cancel(); previewCancellation?.Cancel(); filterCancellation?.Cancel(); prewarmCancellation?.Cancel(); previewCache.Clear(); StopAudio(); bitmap?.Dispose();
+            isClosed = true; lifetime.Cancel(); browsingReady?.TrySetCanceled(lifetime.Token); active?.Cancel(); navigationCancellation?.Cancel(); previewCancellation?.Cancel(); filterCancellation?.Cancel(); previewCache.Clear(); StopAudio(); bitmap?.Dispose();
             Settings.Width = Width; Settings.Height = Height;
             try { store.Save(Settings); } catch (IOException error) { DesktopServices.Log(error); }
         };
@@ -268,22 +266,19 @@ public sealed partial class MainWindow : AppWindow
     }
     async Task PrewarmFormats()
     {
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        prewarmCancellation = cancel;
         try
         {
-            var types=await Request<Dictionary<string,string>>(new("resource-warm",null),cancel.Token);
+            var types=await Request<Dictionary<string,string>>(new("resource-warm",null),lifetime.Token);
             LightweightResources.RegisterTypes(types);
             if(!loading && listing?.Physical==true)
             {
                 var source=listing;
-                var entries=await Task.Run(()=>source.Entries.Select(e=>e.IsDirectory?e:e with {Type=LightweightResources.Type(e.Name)}).ToArray(),cancel.Token);
+                var entries=await Task.Run(()=>source.Entries.Select(e=>e.IsDirectory?e:e with {Type=LightweightResources.Type(e.Name)}).ToArray(),lifetime.Token);
                 if(listing==source && !loading && !isClosed){listing=source with {Entries=entries};RefreshFiles();}
             }
         }
         catch(OperationCanceledException){}
         catch(Exception error){DesktopServices.Log(error);}
-        finally { if (ReferenceEquals(prewarmCancellation, cancel)) prewarmCancellation = null; }
     }
 
     Binding Bind(string key) => new("[" + key + "]") { Source = Text };
@@ -401,11 +396,6 @@ public sealed partial class MainWindow : AppWindow
         {
             await LoadLocationAsync(new(Path.GetDirectoryName(full)), selectFile: Path.GetFileName(full));
         }
-        catch(Exception e) when (e is not OperationCanceledException)
-        {
-            if (currentTab == tab) tab.InputComplete = true;
-            throw;
-        }
         if(currentTab!=tab || isClosed)throw new OperationCanceledException();
         tab.InputComplete=true;
         if(CurrentLocation==null)return;
@@ -417,7 +407,6 @@ public sealed partial class MainWindow : AppWindow
     async Task LoadLocationAsync(ResourceLocation location, bool recordHistory = true, bool refresh = false, string selectFile = null, string selectedType = null)
     {
         ObjectDisposedException.ThrowIf(isClosed, this);
-        prewarmCancellation?.Cancel();
         navigationCancellation?.Cancel(); StopAudio(); previewCancellation?.Cancel();
         int ticket = ++navigationGeneration;
         DesktopServices.Activity("load", location.DisplayPath);
@@ -577,14 +566,13 @@ public sealed partial class MainWindow : AppWindow
     {
         ++generation; previewCancellation?.Cancel(); StopAudio();
         previewEntry = null; preview = null; previewPrompt.IsVisible = true; bitmap?.Dispose(); bitmap = null; image.Source = null;
-        imageFrame.IsVisible = text.IsVisible = audioControls.IsVisible = pageControls.IsVisible = encodingControls.IsVisible = false;
+        imageScroll.IsVisible = text.IsVisible = audioControls.IsVisible = pageControls.IsVisible = encodingControls.IsVisible = false;
         text.Text = previewInfo.Text = "";
         UpdateCommands();
     }
     async Task ShowPreviewPage(long offset, bool debounce = false, bool keepPageOnError = false, bool forceHex = false)
     {
         if (previewEntry == null || listing == null) return;
-        prewarmCancellation?.Cancel();
         previewCancellation?.Cancel(); using var cancel = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token); previewCancellation = cancel;
         UpdateCommands();
         int ticket = ++generation;
@@ -625,7 +613,7 @@ public sealed partial class MainWindow : AppWindow
             if(result.Image!=null)prepared=await Task.Run(()=>PrepareBitmap(result),cancel.Token);
             if(ticket!=generation || isClosed) {prepared?.Dispose();return;}
             preview=result;previewPrompt.IsVisible=false;bitmap?.Dispose();bitmap=prepared;image.Source=bitmap;
-            imageFrame.IsVisible=result.Kind is "image" or "video";audioControls.IsVisible=result.Kind is "audio" or "video";
+            imageScroll.IsVisible=result.Kind is "image" or "video";audioControls.IsVisible=result.Kind is "audio" or "video";
             text.IsVisible=result.Kind is "text" or "binary";pageControls.IsVisible=text.IsVisible;
             jumpToOffset.IsVisible = result.Kind == "binary";
             if (forceHex) UpdatePreviewEncodings("hex", entry);
@@ -643,7 +631,7 @@ public sealed partial class MainWindow : AppWindow
                 {
                     preview = null;
                     image.Source = null; bitmap?.Dispose(); bitmap = null;
-                    imageFrame.IsVisible = audioControls.IsVisible = text.IsVisible = pageControls.IsVisible = false;
+                    imageScroll.IsVisible = audioControls.IsVisible = text.IsVisible = pageControls.IsVisible = false;
                 }
                 previewPrompt.IsVisible = false;
                 string message = forceHex && (e is WorkerOperationException { RemoteType: "ArgumentOutOfRangeException" } or ArgumentOutOfRangeException)

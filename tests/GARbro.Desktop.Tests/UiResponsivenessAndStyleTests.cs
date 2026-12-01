@@ -108,10 +108,19 @@ public sealed class UiResponsivenessAndStyleTests
             list.SelectedIndex = 0;
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             var combo = dialog.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "SettingEncoding");
-            combo.Text = "949";
+            combo.SelectedItem = "932";
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Save")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            combo.Text = "not-a-codepage";
+            combo.SelectedItem = null;
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var save = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Save");
+            save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.False(result.IsCompleted);
+            combo.Text = "949";
+            combo.SelectedItem = null;
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(await result);
             string key = format.Id + "/Encoding";
             Assert.True(settings.FormatSettings.ContainsKey(key));
@@ -177,6 +186,14 @@ public sealed class UiResponsivenessAndStyleTests
             {
                 using (var frame = host.CaptureRenderedFrame())
                     frame.Save(Path.Combine(snapshots, "main-desktop-light.png"), new PngBitmapEncoderOptions());
+
+                // Dark theme verification screenshot.
+                MaterialTheme.Apply(new AppSettings { Language = "zh-CN", Theme = "dark", DynamicColors = false });
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                await Task.Delay(60, TestContext.Current.CancellationToken);
+                using (var dframe = host.CaptureRenderedFrame())
+                    dframe.Save(Path.Combine(snapshots, "main-desktop-dark.png"), new PngBitmapEncoderOptions());
+                MaterialTheme.Apply(new AppSettings { Language = "zh-CN", Theme = "light", DynamicColors = false });
 
                 // Compact/mobile width screenshot.
                 expander.IsExpanded = false;
