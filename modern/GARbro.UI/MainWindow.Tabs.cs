@@ -124,7 +124,7 @@ public sealed partial class MainWindow
             UpdatePreviewEncodings(tab.Encoding, listing?.Entries.FirstOrDefault(e => e.Name == tab.Focused));
         }
         finally {updatingRows=false;}
-        BuildFolders();UpdateTabHeaders();UpdateCommands();status.Text=Text["Welcome"];
+        BuildFolders();UpdateBreadcrumbs();UpdateTabHeaders();UpdateCommands();status.Text=Text["Welcome"];
         if(listing==null)path.Focus();
         if(tab.Input!=null && !tab.InputComplete){await LoadInput(tab.Input,tab.InputFormatId);return;}
         if(listing!=null && tab.ContextKey!=WorkerProtocol.Serialize(Settings.Context))

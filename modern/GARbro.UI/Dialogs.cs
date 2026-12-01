@@ -149,7 +149,7 @@ public static class Dialogs
         { var selected = await UiPlatform.Storage.PickOutputAsync(true); if (selected != null) SetPath(input, selected.LocalPath); };
         row.Children.Add(PathRow(input,browse));return row;
     }
-    static Control PathRow(TextBox input,Button browse)
+    internal static Control PathRow(TextBox input,Button browse)
     {
         var row=new Grid {ColumnDefinitions=new("*,Auto"),ColumnSpacing=10};
         input.HorizontalAlignment=HorizontalAlignment.Stretch;browse.VerticalAlignment=VerticalAlignment.Center;
@@ -165,29 +165,32 @@ public static class Dialogs
         box.Text = UiPlatform.IsMobile && !string.IsNullOrEmpty(path) ? UiPlatform.Storage.DisplayPath(path) : path;
     }
     public static string PathValue(TextBox box) => box.Tag as string ?? box.Text;
-    static ComboBox Overwrite(DesktopText text) => new() { ItemsSource = new[] { text["Fail"], text["Skip"], text["Replace"] }, SelectedIndex = 0 };
-    public static async Task<ExtractionChoice> Extraction(AppWindow owner,DesktopText text,string initial,bool selectedOnly,int selectedCount,ResourceFormatInfo[] images=null)
+    static ComboBox Overwrite(DesktopText text, int initial = 0) => new() { ItemsSource = new[] { text["Fail"], text["Skip"], text["Replace"] }, SelectedIndex = Math.Clamp(initial, 0, 2) };
+    public static async Task<ExtractionChoice> Extraction(AppWindow owner,DesktopText text,string initial,bool selectedOnly,int selectedCount,ResourceFormatInfo[] images=null,AppSettings preferences=null)
     {
-        var window=Window(text,selectedOnly?"ExtractSelected":"ExtractAll",940,730);var body=Panel();
+        var window=Window(text,selectedOnly?"ExtractSelected":"ExtractAll",880,680);var body=Panel();
         body.Children.Add(new TextBlock {Text=selectedOnly?text.Format("ExtractionSelectionScope",selectedCount):text["ExtractionAllScope"],TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"muted"}});
         body.Children.Add(Output(owner,text,initial,out var path));
         var policy=new Grid {ColumnDefinitions=new("Auto,*"),ColumnSpacing=12};var policyLabel=Label(text,"Overwrite");policyLabel.VerticalAlignment=VerticalAlignment.Center;policy.Children.Add(policyLabel);
-        var overwrite=Overwrite(text);Grid.SetColumn(overwrite,1);policy.Children.Add(overwrite);body.Children.Add(policy);
+        var overwrite=Overwrite(text, preferences?.LastOverwritePolicy ?? 0);Grid.SetColumn(overwrite,1);policy.Children.Add(overwrite);body.Children.Add(policy);
         var recursion=new Grid {ColumnDefinitions=new("*,Auto,130"),ColumnSpacing=10};body.Children.Add(recursion);
-        var recurse=new CheckBox {Name="RecursiveExtraction",Content=new TextBlock {Text=text["Recursive"],TextWrapping=Avalonia.Media.TextWrapping.Wrap},IsChecked=false};recursion.Children.Add(recurse);
+        bool initRecursive = preferences?.LastRecursiveExtraction == true;
+        var recurse=new CheckBox {Name="RecursiveExtraction",Content=new TextBlock {Text=text["Recursive"],TextWrapping=Avalonia.Media.TextWrapping.Wrap},IsChecked=initRecursive};recursion.Children.Add(recurse);
         var depthLabel=Label(text,"MaxDepth");depthLabel.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(depthLabel,1);recursion.Children.Add(depthLabel);
-        var depth=new NumericUpDown {Name="ExtractionDepth",Minimum=0,Maximum=64,Value=8,IsEnabled=false};Grid.SetColumn(depth,2);recursion.Children.Add(depth);
-        var discardArchives=new CheckBox {Name="DiscardChildArchives",Content=new TextBlock {Text=text["DiscardChildArchives"],TextWrapping=Avalonia.Media.TextWrapping.Wrap},IsChecked=false,IsEnabled=false,IsVisible=false};body.Children.Add(discardArchives);
+        var depth=new NumericUpDown {Name="ExtractionDepth",Minimum=0,Maximum=64,Value=8,IsEnabled=initRecursive};Grid.SetColumn(depth,2);recursion.Children.Add(depth);
+        var discardArchives=new CheckBox {Name="DiscardChildArchives",Content=new TextBlock {Text=text["DiscardChildArchives"],TextWrapping=Avalonia.Media.TextWrapping.Wrap},IsChecked=false,IsEnabled=initRecursive,IsVisible=initRecursive};body.Children.Add(discardArchives);
         recurse.IsCheckedChanged+=(_,_)=>{discardArchives.IsVisible=depth.IsEnabled=discardArchives.IsEnabled=recurse.IsChecked==true;};
         var advanced=Panel();advanced.Margin=new Avalonia.Thickness(0,8,0,0);
         var types=new[]{("Images","image"),("Audio","audio"),("Video","video"),("Scripts","script"),("Archives","archive"),("Other","")};
         var checks=new List<CheckBox>();var row=new WrapPanel();
         foreach(var type in types){var check=new CheckBox {Content=text[type.Item1],IsChecked=true,Margin=new Avalonia.Thickness(0,0,14,0)};checks.Add(check);row.Children.Add(check);}advanced.Children.Add(row);
-        body.Children.Add(Label(text,"MediaConversion"));var conversion=new MediaConversionPanel(text,images,offerScripts:true);body.Children.Add(conversion);
-        var discardMedia=new CheckBox {Name="DiscardOriginalMedia",Content=Label(text,"DiscardConvertedOriginals"),IsChecked=false,IsEnabled=false};
+        body.Children.Add(Label(text,"MediaConversion"));
+        var conversion=new MediaConversionPanel(text,images,offerScripts:true,offerImageOffset:true,
+            initialImage:preferences?.LastImageOutputFormat,initialAudio:preferences?.LastAudioOutputFormat,initialVideo:preferences?.LastVideoOutputFormat);
+        body.Children.Add(conversion);
+        var discardMedia=new CheckBox {Name="DiscardOriginalMedia",Content=Label(text,"DiscardConvertedOriginals"),IsChecked=false,IsEnabled=conversion.HasConversion};
         conversion.Changed+=()=>discardMedia.IsEnabled=conversion.HasConversion;body.Children.Add(discardMedia);
         body.Children.Add(new TextBlock {Text=text["SourceMediaPreserved"],TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"muted"}});
-        var offset=new CheckBox {Content=text["AdjustOffset"],IsChecked=false};advanced.Children.Add(offset);
         body.Children.Add(new Expander {Header=text["ResourceTypes"],Content=advanced,HorizontalAlignment=HorizontalAlignment.Stretch});var error=new TextBlock {TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"error"}};body.Children.Add(error);
         window.Content=Frame(window,body,Button(text,"Start",()=>
         {
@@ -197,7 +200,7 @@ public static class Dialogs
                 string[] selected=types.Where((type,i)=>checks[i].IsChecked==true).Select(type=>type.Item2).ToArray();
                 if(selected.Length==0)throw new ArgumentException(text["SelectResourceTypes"]);
                 window.Close(new ExtractionChoice(Path.GetFullPath(PathValue(path)),new(Recursive:recurse.IsChecked==true,MaxDepth:(int)(depth.Value??8),Types:selected,
-                    ImageFormat:conversion.ImageFormat,AdjustImageOffset:offset.IsChecked==true,AudioFormat:conversion.AudioFormat,VideoFormat:conversion.VideoFormat,
+                    ImageFormat:conversion.ImageFormat,AdjustImageOffset:conversion.AdjustImageOffset,AudioFormat:conversion.AudioFormat,VideoFormat:conversion.VideoFormat,
                     DiscardChildArchives:recurse.IsChecked==true && discardArchives.IsChecked==true,DiscardOriginalMedia:conversion.HasConversion && discardMedia.IsChecked==true,
                     ConvertScripts:conversion.ConvertScripts,ScriptFormat:conversion.ScriptFormat),(OverwritePolicy)overwrite.SelectedIndex));
             }
@@ -212,7 +215,19 @@ public static class Dialogs
         body.Children.Add(new TextBox {Text=string.Join(Environment.NewLine+Environment.NewLine,failures.Select(Detail)),IsReadOnly=true,AcceptsReturn=true,TextWrapping=Avalonia.Media.TextWrapping.Wrap,MinHeight=220});
         window.Content=Frame(window,body,Button(text,"Close",()=>window.Close()));return window.ShowDialog(owner);
     }
-    static ComboBox FormatPicker(ResourceFormatInfo[] formats) => new() { ItemsSource = formats, DisplayMemberBinding = new Binding("Tag"), SelectedIndex = 0 };
+    static ComboBox FormatPicker(ResourceFormatInfo[] formats) => new()
+    {
+        ItemsSource = formats,
+        SelectedIndex = 0,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<ResourceFormatInfo>((f, _) =>
+        {
+            if (f == null) return new TextBlock();
+            string ext = f.Extensions is { Length: > 0 } ? " (" + string.Join(", ", f.Extensions.Select(e => "." + e)) + ")" : "";
+            string desc = string.IsNullOrWhiteSpace(f.Description) ? "" : " · " + f.Description;
+            return new TextBlock { Text = f.Tag + desc + ext, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
+        })
+    };
     public static async Task<CreationChoice> Creation(AppWindow owner, DesktopText text, ResourceFormatInfo[] catalog, string source = null, int inputCount = 0, bool selectedOnly = false, string outputDirectory = null)
     {
         var window = Window(text, selectedOnly ? "PackSelected" : "PackAll", 940, 760); var body = Panel();
@@ -259,16 +274,18 @@ public static class Dialogs
         }), Button(text, "Cancel", () => window.Close()));
         return await window.ShowDialog<CreationChoice>(owner);
     }
-    public static async Task<ConversionChoice> Conversion(AppWindow owner,DesktopText text,ResourceFormatInfo[] formats,string initial,int selectedCount=0,bool offerScripts=false)
+    public static async Task<ConversionChoice> Conversion(AppWindow owner,DesktopText text,ResourceFormatInfo[] formats,string initial,int selectedCount=0,bool offerScripts=false,AppSettings preferences=null)
     {
-        var window=Window(text,"Convert",offerScripts?940:780,offerScripts?620:580);var body=Panel();
+        var window=Window(text,"Convert",offerScripts?900:760,offerScripts?600:560);var body=Panel();
         if(selectedCount>0)body.Children.Add(new TextBlock {Text=text.Format("ConversionSelectionScope",selectedCount),TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"muted"}});
         body.Children.Add(Output(owner,text,initial,out var path));
-        var conversion=new MediaConversionPanel(text,formats,true,offerScripts,offerImageOffset:true);body.Children.Add(conversion);
+        var conversion=new MediaConversionPanel(text,formats,true,offerScripts,offerImageOffset:true,
+            initialImage:preferences?.LastImageOutputFormat,initialAudio:preferences?.LastAudioOutputFormat,initialVideo:preferences?.LastVideoOutputFormat);
+        body.Children.Add(conversion);
         var discard=new CheckBox {Content=new TextBlock {Text=text[offerScripts?"DiscardOriginalCopies":"DiscardOriginalMedia"],TextWrapping=Avalonia.Media.TextWrapping.Wrap},IsChecked=true};body.Children.Add(discard);
         conversion.Changed+=()=>discard.IsEnabled=conversion.HasConversion;
         body.Children.Add(new TextBlock {Text=text["SourceMediaPreserved"],TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"muted"}});
-        body.Children.Add(Label(text,"Overwrite"));var overwrite=Overwrite(text);body.Children.Add(overwrite);var error=new TextBlock {TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"error"}};body.Children.Add(error);
+        body.Children.Add(Label(text,"Overwrite"));var overwrite=Overwrite(text, preferences?.LastOverwritePolicy ?? 0);body.Children.Add(overwrite);var error=new TextBlock {TextWrapping=Avalonia.Media.TextWrapping.Wrap,Classes={"error"}};body.Children.Add(error);
         window.Content=Frame(window,body,Button(text,"Start",()=>
         {
             if(!Path.IsPathFullyQualified(PathValue(path)??"")){error.Text=text["SelectOutput"];return;}

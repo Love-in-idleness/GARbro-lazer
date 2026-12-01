@@ -41,7 +41,7 @@ public sealed class VideoTests
             var preview=window.GetLogicalDescendants().OfType<Image>().Single(i=>i.Name=="PreviewImage");
             for(int i=0;i<200&&preview.Source==null;i++)await Task.Delay(50,TestContext.Current.CancellationToken);
             Assert.NotNull(preview.Source);
-            var play=window.GetVisualDescendants().OfType<Button>().Single(b=>b.Content as string==new DesktopText(language)["Play"]);
+            var play=window.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="PlayMedia");
             Assert.True(play.IsVisible);Assert.True(play.IsEnabled);
             var all=window.GetVisualDescendants().OfType<TextBlock>().Select(t=>t.Text??"").ToArray();
             Assert.DoesNotContain(all,s=>s.Contains("DAT/BOGUS")||s.Contains("Offset and length"));
@@ -72,7 +72,7 @@ public sealed class VideoTests
             await window.LoadArchiveAsync(Path.Combine(AppContext.BaseDirectory,"Fixtures","movie.mpg"));
             var image=window.GetLogicalDescendants().OfType<Image>().Single(i=>i.Name=="PreviewImage");
             for(int n=0;n<200&&image.Source==null;n++)await Task.Delay(20,TestContext.Current.CancellationToken);
-            var play=window.GetVisualDescendants().OfType<Button>().Single(b=>b.Content as string==UiPlatform.CurrentText["Play"]);
+            var play=window.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="PlayMedia");
             play.Command.Execute(null);
             var hashes=new HashSet<string>();
             for(int n=0;n<150 && hashes.Count<6;n++)

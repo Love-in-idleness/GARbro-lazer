@@ -39,7 +39,7 @@ public sealed class ShortcutSettingsPanel : UserControl
     public ShortcutSettingsPanel(AppSettings settings, DesktopText text)
     {
         this.settings = settings; this.text = text;
-        var root = new Grid { RowDefinitions = new("Auto,Auto,*,Auto"), RowSpacing = 12, Margin = new Thickness(10), Height = 450 };
+        var root = new Grid { RowDefinitions = new("Auto,Auto,*,Auto"), RowSpacing = 12, Margin = new Thickness(10), MinHeight = 360 };
         root.Children.Add(new TextBlock { Text = text["ShortcutHint"], TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
         search.PlaceholderText = text["ShortcutSearch"]; Grid.SetRow(search, 1); root.Children.Add(search);
         var columns = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 16 }; Grid.SetRow(columns, 2); root.Children.Add(columns);

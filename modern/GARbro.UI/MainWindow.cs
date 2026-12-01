@@ -13,6 +13,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -38,12 +39,24 @@ public sealed partial class MainWindow : AppWindow
     readonly Button scheme = new() { Name = "Scheme", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
     readonly TextBox options = new() { Name = "Options", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64, PlaceholderText = "{\"Password\": \"…\"}" };
     readonly TextBox path = new() { Name = "Location", HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly StackPanel breadcrumbs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    readonly ScrollViewer breadcrumbBar = new()
+    {
+        Name = "BreadcrumbBar",
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+        VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        IsVisible = false
+    };
     readonly ListBox folders = new() { Name = "Folders" };
     readonly ListBox files = new() { Name = "Files", SelectionMode = SelectionMode.Multiple, ItemsSource = Array.Empty<BrowserEntry>(), IsEnabled = false };
     readonly Image image = new() { Name = "PreviewImage", Stretch = Stretch.Uniform };
+    readonly Border imageFrame = new() { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     readonly ScrollViewer imageScroll = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, CornerRadius = new CornerRadius(12), ClipToBounds = true };
     readonly ComboBox previewEncoding = new() { Name = "PreviewEncoding", MinWidth = 112, IsVisible = false };
-    readonly Grid browser = new() { ColumnDefinitions = new("170,*,380"), ColumnSpacing = 12 };
+    readonly Grid browser = new() { ColumnSpacing = 2 };
+    readonly GridSplitter leftSplitter = new() { Classes = { "paneSplitter" }, ResizeBehavior = GridResizeBehavior.PreviousAndNext };
+    readonly GridSplitter rightSplitter = new() { Classes = { "paneSplitter" }, ResizeBehavior = GridResizeBehavior.PreviousAndNext };
+    Border folderSurface, listSurface, previewSurface;
     readonly TextBox text = new() { IsReadOnly = true, AcceptsReturn = true, FontFamily = FontFamily.Parse("monospace"), FontSize = 13 };
     readonly CheckBox wrap = new() { IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
     readonly TextBlock previewInfo = new() { TextWrapping = TextWrapping.Wrap, MaxHeight = 90, Classes = { "muted" }, FontSize = 12, IsVisible = false }, status = new() { TextTrimming = TextTrimming.CharacterEllipsis };
@@ -53,8 +66,9 @@ public sealed partial class MainWindow : AppWindow
     readonly TextBlock previewPrompt = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } };
     readonly ProgressBar progress = new() { Minimum = 0, Maximum = 1, Height = 4 };
     readonly StackPanel audioControls = new() { Spacing = 8, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
+    readonly WrapPanel imageControls = new() { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
     readonly WrapPanel pageControls = new() { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
-    Button jumpToOffset;
+    Button jumpToOffset, prevPageButton, nextPageButton, fitToggle, gridToggle, searchClear;
     readonly Slider position = new() { Minimum = 0, Maximum = 1 }, volume = new() { Minimum = 0, Maximum = 1, Value = 1 };
     readonly TextBlock playbackInfo = new();
     readonly Dictionary<string, (Button Button, string Key)> sortHeaders = new(StringComparer.Ordinal);
@@ -99,15 +113,9 @@ public sealed partial class MainWindow : AppWindow
         if (!UiPlatform.IsMobile)
             try { Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://GARbro.UI/Assets/app-icon.ico"))); } catch (FileNotFoundException) { }
         CreateCommands();
-        var layout = new Grid { RowDefinitions = new("Auto,Auto,Auto,*,Auto,Auto"), Margin = new Thickness(14, 10, 14, 12), RowSpacing = 6 };
+        var layout = new Grid { RowDefinitions = new("Auto,Auto,*,Auto,Auto"), Margin = new Thickness(14, 8, 14, 10), RowSpacing = 6 };
         Classes.Add("page");
-        var heading = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 12 };
-        var brand = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 10 };
-        var brandImage = new Image { Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Center, Source = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://GARbro.UI/Assets/app-icon-64.png"))) };
-        brand.Children.Add(brandImage);
-        var brandText = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(brandText, 1); brand.Children.Add(brandText);
-        brandText.Children.Add(new TextBlock { Text = "GARbro", FontSize = 20, FontWeight = FontWeight.SemiBold });
-        var subtitle = Label("Subtitle"); subtitle.Classes.Add("muted"); subtitle.FontSize = 11; brandText.Children.Add(subtitle); heading.Children.Add(brand);
+        var heading = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
         var compactNavigation = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 4 };
         foreach (string key in new[] { "FolderPanel", "BrowsePanel", "PreviewPanel" })
         {
@@ -118,7 +126,7 @@ public sealed partial class MainWindow : AppWindow
             button.Bind(ToolTip.TipProperty, Bind(key));
             button.Click += (_, _) => { compactPanel = key; ArrangeBrowser(); foreach (var child in compactNavigation.Children.OfType<Button>()) child.Classes.Set("selected", ReferenceEquals(child, button)); }; Grid.SetColumn(button, compactNavigation.Children.Count); compactNavigation.Children.Add(button);
         }
-        Grid.SetRow(compactNavigation, 5); layout.Children.Add(compactNavigation); layout.Children.Add(heading);
+        Grid.SetRow(compactNavigation, 4); layout.Children.Add(compactNavigation); layout.Children.Add(heading);
         var advancedContent = new StackPanel { Width = 320, Spacing = 8 };
         var encodingHeader = Label("Encoding"); encodingHeader.Classes.Add("muted"); encodingHeader.FontSize = 12;
         advancedContent.Children.Add(encodingHeader);
@@ -151,12 +159,10 @@ public sealed partial class MainWindow : AppWindow
             if (changingTextEncoding || e.Property != ComboBox.TextProperty) return;
             ApplyTextEncoding(textEncoding.Text);
         };
-        var headerRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         menu.VerticalAlignment = VerticalAlignment.Center;
-        headerRight.Children.Add(menu);
-        headerRight.Children.Add(advancedButton);
-        Grid.SetColumn(headerRight, 1);
-        heading.Children.Add(headerRight); BuildMenus();
+        heading.Children.Add(menu);
+        Grid.SetColumn(advancedButton, 1);
+        heading.Children.Add(advancedButton); BuildMenus();
         var operations = new StackPanel { Spacing = 6 };
         operations.Children.Add(BuildTabs());
         foreach (string key in new[] { "Back", "Forward", "Parent" }) toolbar.Children.Add(IconButton(key));
@@ -168,7 +174,13 @@ public sealed partial class MainWindow : AppWindow
         toolbar.Children.Add(archiveActions);
         toolbar.Children.Add(new Border { Classes = { "toolbarSeparator" } });
         toolbar.Children.Add(IconButton("Cancel"));
-        search.Bind(TextBox.PlaceholderTextProperty, Bind("Search")); operations.Children.Add(toolbar);
+        search.Bind(TextBox.PlaceholderTextProperty, Bind("Search"));
+        searchClear = new Button { Name = "ClearSearch", Classes = { "searchClear" }, Content = MaterialIcons.Create("Close", 14), IsVisible = false, Focusable = false };
+        searchClear.Bind(ToolTip.TipProperty, Bind("ClearSearch"));
+        searchClear.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Bind("ClearSearch"));
+        searchClear.Click += (_, _) => { search.Text = ""; if (files.IsEnabled) files.Focus(); };
+        search.InnerRightContent = searchClear;
+        operations.Children.Add(toolbar);
         search.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
@@ -200,9 +212,11 @@ public sealed partial class MainWindow : AppWindow
         };
         var locationRow = new Grid { ColumnDefinitions = new("*,220"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 8, RowSpacing = 6 };
         locationRow.Children.Add(path); Grid.SetColumn(search, 1); locationRow.Children.Add(search); operations.Children.Add(locationRow);
-        Grid.SetRow(operations, 2); layout.Children.Add(operations);
+        breadcrumbBar.Content = breadcrumbs; operations.Children.Add(breadcrumbBar);
+        Grid.SetRow(operations, 1); layout.Children.Add(operations);
         var folderPanel = new DockPanel(); var foldersLabel = Label("Folders"); foldersLabel.Classes.Add("sectionTitle"); DockPanel.SetDock(foldersLabel, Dock.Top);
-        folderPanel.Children.Add(foldersLabel); folderPanel.Children.Add(folders); browser.Children.Add(folderPanel);
+        folderPanel.Children.Add(foldersLabel); folderPanel.Children.Add(folders);
+        folderSurface = new Border { Child = folderPanel, Classes = { "surface" } };
         var list = new Grid { RowDefinitions = new("Auto,*"), RowSpacing = 6 };
         var headings = new Grid { ColumnDefinitions = new("*,140,90"), Margin = new Thickness(10, 0) };
         foreach (var item in new[] { ("Name", 0), ("Type", 1), ("Size", 2) })
@@ -255,12 +269,14 @@ public sealed partial class MainWindow : AppWindow
             currentTab.Selection = files.SelectedItems.Cast<BrowserEntry>().Select(e => e.Name).ToArray();
             currentTab.Focused = (files.SelectedItem as BrowserEntry)?.Name;
             UpdateTabHeaders(); UpdateCommands();
+            if (!busy && !loading) UpdateListingStatus();
             await Guard(() => PreviewSelection());
         };
         Grid.SetRow(files, 1); list.Children.Add(files);
         fileEmpty.Children.Add(MaterialIcons.Create("OpenFolder", 48)); fileEmpty.Children.Add(emptyTitle); fileEmpty.Children.Add(emptyBody);
         foreach (string key in new[] { "Open", "OpenFolder" }) { var button = Button(key); button.Name = null; if (key == "Open") button.Classes.Add("primary"); emptyActions.Children.Add(button); }
-        fileEmpty.Children.Add(emptyActions); Grid.SetRow(fileEmpty, 1); list.Children.Add(fileEmpty); Grid.SetColumn(list, 1); browser.Children.Add(list);
+        fileEmpty.Children.Add(emptyActions); Grid.SetRow(fileEmpty, 1); list.Children.Add(fileEmpty);
+        listSurface = new Border { Child = list, Classes = { "surface" } };
         var previewPanel = new Grid { RowDefinitions = new("Auto,Auto,*"), RowSpacing = 6 };
         var previewHeader = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
         var previewLabel = Label("Preview"); previewLabel.Classes.Add("sectionTitle"); previewLabel.Margin = new Thickness(4, 0, 0, 0); previewLabel.VerticalAlignment = VerticalAlignment.Center;
@@ -272,40 +288,65 @@ public sealed partial class MainWindow : AppWindow
         previewPanel.Children.Add(previewHeader);
         previewInfo.Margin = new Thickness(4, 0, 4, 0);
         Grid.SetRow(previewInfo, 1); previewPanel.Children.Add(previewInfo);
-        var content = new Grid { ClipToBounds = true }; imageScroll.Content = new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = image }; content.Children.Add(imageScroll); content.Children.Add(text); previewPrompt.Bind(TextBlock.TextProperty, Bind("SelectPreview")); content.Children.Add(previewPrompt);
+        var content = new Grid { ClipToBounds = true };
+        imageFrame.Child = image; imageScroll.Content = imageFrame;
+        imageScroll.DoubleTapped += (_, _) => { if (preview?.Kind == "image") commands["FitImage"].Execute(null); };
+        content.Children.Add(imageScroll); content.Children.Add(text); previewPrompt.Bind(TextBlock.TextProperty, Bind("SelectPreview")); content.Children.Add(previewPrompt);
         BuildPlayback(); DockPanel.SetDock(audioControls, Dock.Bottom);
-        var previewStack = new DockPanel(); DockPanel.SetDock(pageControls, Dock.Bottom); previewStack.Children.Add(pageControls); previewStack.Children.Add(content);
-        previewStack.Children.Insert(0, audioControls);
-        Grid.SetRow(previewStack, 2); previewPanel.Children.Add(previewStack); Grid.SetColumn(previewPanel, 2); browser.Children.Add(previewPanel);
-        for (int i = 0; i < browser.Children.Count; i++)
+        fitToggle = new Button { Name = "ToggleFitImage", Classes = { "previewToggle" }, Command = commands["FitImage"] };
+        gridToggle = new Button { Name = "ToggleCheckerboard", Classes = { "previewToggle" } };
+        gridToggle.Click += (_, _) => { Settings.ImageCheckerboard = !Settings.ImageCheckerboard; UpdateImagePreviewChrome(); SaveState(); };
+        imageControls.Children.Add(fitToggle); imageControls.Children.Add(gridToggle);
+        DockPanel.SetDock(imageControls, Dock.Bottom);
+        var previewStack = new DockPanel();
+        DockPanel.SetDock(pageControls, Dock.Bottom);
+        previewStack.Children.Add(audioControls);
+        previewStack.Children.Add(imageControls);
+        previewStack.Children.Add(pageControls);
+        previewStack.Children.Add(content);
+        Grid.SetRow(previewStack, 2); previewPanel.Children.Add(previewStack);
+        previewSurface = new Border { Child = previewPanel, Classes = { "surface" } };
+        leftSplitter.DragCompleted += (_, _) =>
         {
-            var panel = browser.Children[i]; browser.Children.RemoveAt(i);
-            var surface = new Border { Child = panel, Classes = { "surface" } }; Grid.SetColumn(surface, i); browser.Children.Insert(i, surface);
-        }
-        Grid.SetRow(browser, 3); layout.Children.Add(browser);
+            if (leftSplitter.IsVisible && browser.ColumnDefinitions.Count == 5 && browser.ColumnDefinitions[0].Width.IsAbsolute)
+            { Settings.FolderPaneWidth = Math.Clamp(browser.ColumnDefinitions[0].Width.Value, 120, 360); SaveState(); }
+        };
+        rightSplitter.DragCompleted += (_, _) =>
+        {
+            if (rightSplitter.IsVisible && browser.ColumnDefinitions.Count == 5 && browser.ColumnDefinitions[4].Width.IsAbsolute)
+            { Settings.PreviewPaneWidth = Math.Clamp(browser.ColumnDefinitions[4].Width.Value, 240, 720); SaveState(); }
+        };
+        leftSplitter.DoubleTapped += (_, _) => { Settings.FolderPaneWidth = 175; ArrangeBrowser(); SaveState(); };
+        rightSplitter.DoubleTapped += (_, _) => { Settings.PreviewPaneWidth = 380; ArrangeBrowser(); SaveState(); };
+        browser.Children.Add(folderSurface); browser.Children.Add(leftSplitter); browser.Children.Add(listSurface); browser.Children.Add(rightSplitter); browser.Children.Add(previewSurface);
+        Grid.SetRow(browser, 2); layout.Children.Add(browser);
         SizeChanged += (_, _) =>
         {
-            bool narrow = Bounds.Width < 600; compactNavigation.IsVisible = Bounds.Width < 1000; subtitle.IsVisible = !narrow;
+            bool narrow = Bounds.Width < 600;
+            bool compactMenu = Bounds.Width < 720;
+            compactNavigation.IsVisible = Bounds.Width < 1000;
             advancedButtonLabel.IsVisible = !narrow;
             advancedButton.Padding = narrow ? new Thickness(9, 6) : new Thickness(12, 6);
-            bool secondMenuRow = Bounds.Width < 720;
-            if (secondMenuRow && menu.Parent == headerRight)
-            { headerRight.Children.Remove(menu); Grid.SetColumn(menu, 0); Grid.SetRow(menu, 1); layout.Children.Add(menu); }
-            else if (!secondMenuRow && menu.Parent == layout)
-            { layout.Children.Remove(menu); Grid.SetRow(menu, 0); Grid.SetColumn(menu, 0); headerRight.Children.Insert(0, menu); }
+            foreach (var label in menu.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Name == "MenuLabel"))
+                label.IsVisible = !compactMenu;
+            foreach (var btn in menu.Children.OfType<Button>())
+                btn.Padding = compactMenu ? new Thickness(8, 4) : new Thickness(10, 4);
             menu.Spacing = narrow ? 0 : 2; locationRow.ColumnDefinitions = new(narrow ? "*" : "*,220");
             foreach (var sep in toolbar.Children.OfType<Border>()) sep.IsVisible = !narrow;
             Grid.SetColumn(search, narrow ? 0 : 1); Grid.SetRow(search, narrow ? 1 : 0); search.Width = narrow ? double.NaN : 220;
             ArrangeBrowser();
         };
-        footer.Children.Add(progress); footer.Children.Add(status); Grid.SetRow(footer, 4); layout.Children.Add(footer); Content = layout;
-        foreach (string key in new[] { "PreviousPage", "NextPage", "Copy" })
-        {
-            var button = IconButton(key);
-            button.Name = key;
-            pageControls.Children.Add(button);
-        }
-        jumpToOffset = Button("JumpToOffset"); jumpToOffset.IsVisible = false; pageControls.Children.Add(jumpToOffset);
+        footer.Children.Add(progress); footer.Children.Add(status); Grid.SetRow(footer, 3); layout.Children.Add(footer); Content = layout;
+        prevPageButton = IconButton("PreviousPage"); prevPageButton.Name = "PreviousPage"; pageControls.Children.Add(prevPageButton);
+        nextPageButton = IconButton("NextPage"); nextPageButton.Name = "NextPage"; pageControls.Children.Add(nextPageButton);
+        var copyContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+        copyContent.Children.Add(MaterialIcons.Create("Copy", 15));
+        var copyLabel = Label("Copy"); copyLabel.VerticalAlignment = VerticalAlignment.Center; copyContent.Children.Add(copyLabel);
+        var copyButton = new Button { Name = "Copy", Command = commands["Copy"], Content = copyContent, Classes = { "previewToggle" }, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(copyButton, CommandTip("Copy"));
+        copyButton.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Bind("Copy"));
+        pageControls.Children.Add(copyButton);
+        jumpToOffset = Button("JumpToOffset"); jumpToOffset.Classes.Add("previewToggle"); jumpToOffset.IsVisible = false; pageControls.Children.Add(jumpToOffset);
         wrap.IsChecked = Settings.WrapText; wrap.Bind(ContentControl.ContentProperty, Bind("Wrap"));
         wrap.IsCheckedChanged += (_, _) => { Settings.WrapText = wrap.IsChecked == true; ApplyPreviewWrap(); };
         pageControls.Children.Add(wrap);
@@ -313,7 +354,11 @@ public sealed partial class MainWindow : AppWindow
         text.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) ApplyPreviewWrap(); };
         search.PropertyChanged += (_, e) =>
         {
-            if (e.Property == TextBox.TextProperty && !updatingRows) RefreshFiles(100);
+            if (e.Property == TextBox.TextProperty)
+            {
+                searchClear.IsVisible = !string.IsNullOrEmpty(search.Text);
+                if (!updatingRows) RefreshFiles(100);
+            }
         };
         folders.SelectionChanged += async (_, _) =>
         {
@@ -329,6 +374,7 @@ public sealed partial class MainWindow : AppWindow
             var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).Where(p => p != null).ToArray();
             if (paths?.Length > 0) await Guard(() => LoadInputsAsync(paths));
         });
+        ActualThemeVariantChanged += (_, _) => UpdateImagePreviewChrome();
         KeyDown += OnKeyDown; WaylandTextInput.Attach(this); ApplySettings(false);
         status.Text = store.LoadError == null ? Text["Welcome"] : Text["Error"] + ": " + Text.ErrorMessage(store.LoadError);
         text.IsVisible = imageScroll.IsVisible = progress.IsVisible = false;
@@ -339,6 +385,7 @@ public sealed partial class MainWindow : AppWindow
             try { store.Save(Settings); } catch (IOException error) { DesktopServices.Log(error); }
         };
         Opened += (_,_) => _ = PrewarmFormats();
+        ArrangeBrowser();
         UpdateCommands();
     }
     async Task PrewarmFormats()
@@ -365,18 +412,58 @@ public sealed partial class MainWindow : AppWindow
     string compactPanel = "BrowsePanel";
     void ArrangeBrowser()
     {
-        if (browser.Children.Count < 3) return;
-        double width = Bounds.Width;
-        bool narrow = width < 600;
-        browser.ColumnDefinitions = new(width >= 1000 ? "170,*,380" : width >= 600 ? "0,*,320" : "*");
-        for (int i = 0; i < 3; i++)
+        if (folderSurface == null) return;
+        double width = Bounds.Width > 0 ? Bounds.Width : Width;
+        bool wide = width >= 1000, medium = width >= 600 && !wide;
+        double folderW = Math.Clamp(Settings.FolderPaneWidth, 120, 360);
+        double previewW = Math.Clamp(Settings.PreviewPaneWidth, 240, Math.Max(260, width * 0.55));
+        if (wide)
         {
-            bool visible = width >= 1000 || width >= 600 && i > 0 || narrow && i == (compactPanel == "FolderPanel" ? 0 : compactPanel == "PreviewPanel" ? 2 : 1);
-            if (width >= 600 && width < 1000 && compactPanel == "FolderPanel") visible = i < 2;
-            browser.Children[i].IsVisible = visible;
-            Grid.SetColumn(browser.Children[i], narrow ? 0 : i);
+            browser.ColumnDefinitions = new()
+            {
+                new ColumnDefinition(folderW, GridUnitType.Pixel) { MinWidth = 120, MaxWidth = 360 },
+                new ColumnDefinition(8, GridUnitType.Pixel),
+                new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 240 },
+                new ColumnDefinition(8, GridUnitType.Pixel),
+                new ColumnDefinition(previewW, GridUnitType.Pixel) { MinWidth = 240, MaxWidth = 720 },
+            };
+            folderSurface.IsVisible = leftSplitter.IsVisible = listSurface.IsVisible = rightSplitter.IsVisible = previewSurface.IsVisible = true;
+            Grid.SetColumn(folderSurface, 0); Grid.SetColumn(leftSplitter, 1); Grid.SetColumn(listSurface, 2); Grid.SetColumn(rightSplitter, 3); Grid.SetColumn(previewSurface, 4);
         }
-        if (width >= 600 && width < 1000 && compactPanel == "FolderPanel") browser.ColumnDefinitions = new("180,*,0");
+        else if (medium)
+        {
+            bool showFolder = compactPanel == "FolderPanel";
+            browser.ColumnDefinitions = showFolder
+                ? new()
+                {
+                    new ColumnDefinition(folderW, GridUnitType.Pixel) { MinWidth = 120, MaxWidth = 320 },
+                    new ColumnDefinition(8, GridUnitType.Pixel),
+                    new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 240 },
+                    new ColumnDefinition(0, GridUnitType.Pixel),
+                    new ColumnDefinition(0, GridUnitType.Pixel),
+                }
+                : new()
+                {
+                    new ColumnDefinition(0, GridUnitType.Pixel),
+                    new ColumnDefinition(0, GridUnitType.Pixel),
+                    new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 240 },
+                    new ColumnDefinition(8, GridUnitType.Pixel),
+                    new ColumnDefinition(Math.Min(previewW, width * 0.48), GridUnitType.Pixel) { MinWidth = 220, MaxWidth = 520 },
+                };
+            folderSurface.IsVisible = leftSplitter.IsVisible = showFolder;
+            listSurface.IsVisible = true;
+            rightSplitter.IsVisible = previewSurface.IsVisible = !showFolder;
+            Grid.SetColumn(folderSurface, 0); Grid.SetColumn(leftSplitter, 1); Grid.SetColumn(listSurface, 2); Grid.SetColumn(rightSplitter, 3); Grid.SetColumn(previewSurface, 4);
+        }
+        else
+        {
+            browser.ColumnDefinitions = new("*");
+            leftSplitter.IsVisible = rightSplitter.IsVisible = false;
+            folderSurface.IsVisible = compactPanel == "FolderPanel";
+            listSurface.IsVisible = compactPanel == "BrowsePanel";
+            previewSurface.IsVisible = compactPanel == "PreviewPanel";
+            Grid.SetColumn(folderSurface, 0); Grid.SetColumn(listSurface, 0); Grid.SetColumn(previewSurface, 0);
+        }
     }
     static void FitFileColumns(Grid row,Control type,double width)
     {
@@ -515,7 +602,7 @@ public sealed partial class MainWindow : AppWindow
                 finally { updatingRows = false; }
             }
             listing = opened;
-            RefreshSchemeButton(); path.Text = LocationText(listing.Location);
+            RefreshSchemeButton(); path.Text = LocationText(listing.Location); UpdateBreadcrumbs();
             ClearPreview(); previewCache.Clear();
             if (!sameLocation) typeOverrides.Clear();
             currentTab.ContextKey = WorkerProtocol.Serialize(Settings.Context);
@@ -544,6 +631,68 @@ public sealed partial class MainWindow : AppWindow
             if (ReferenceEquals(navigationCancellation, operation)) { navigationCancellation = null; loading = false; progress.IsVisible = progress.IsIndeterminate = busy; UpdateCommands(); }
         }
     }
+    void UpdateBreadcrumbs()
+    {
+        breadcrumbs.Children.Clear();
+        var location = listing?.Location;
+        if (location == null) { breadcrumbBar.IsVisible = false; return; }
+        var segments = new List<(string Label, ResourceLocation Target)>();
+        if (listing.Physical)
+        {
+            var chain = new List<(string Label, string Full)>();
+            string current = location.RootPath;
+            while (!string.IsNullOrEmpty(current))
+            {
+                string name = Path.GetFileName(current.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                chain.Add((string.IsNullOrEmpty(name) ? current : name, current));
+                string parent = UiPlatform.Storage.ParentPath(current);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal)) break;
+                current = parent;
+                if (chain.Count >= 5) break;
+            }
+            chain.Reverse();
+            foreach (var item in chain) segments.Add((item.Label, new ResourceLocation(item.Full)));
+        }
+        else
+        {
+            string parent = UiPlatform.Storage.ParentPath(location.RootPath);
+            if (!string.IsNullOrEmpty(parent))
+            {
+                string parentName = Path.GetFileName(parent.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                segments.Add((string.IsNullOrEmpty(parentName) ? parent : parentName, new ResourceLocation(parent)));
+            }
+            string rootName = Path.GetFileName(location.RootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            segments.Add((string.IsNullOrEmpty(rootName) ? location.RootPath : rootName, new ResourceLocation(location.RootPath, InputFormatId: location.InputFormatId)));
+            for (int i = 0; i < location.Chain.Length; i++)
+            {
+                string part = Path.GetFileName(location.Chain[i].TrimEnd('/'));
+                segments.Add((string.IsNullOrEmpty(part) ? location.Chain[i] : part,
+                    new ResourceLocation(location.RootPath, location.Chain[..(i + 1)], "", InputFormatId: location.InputFormatId)));
+            }
+            if (!string.IsNullOrEmpty(location.Directory))
+            {
+                string[] dirs = location.Directory.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+                string prefix = "";
+                foreach (string dir in dirs)
+                {
+                    prefix += dir + "/";
+                    segments.Add((dir, new ResourceLocation(location.RootPath, location.Chain, prefix, InputFormatId: location.InputFormatId)));
+                }
+            }
+        }
+        breadcrumbBar.IsVisible = segments.Count > 1;
+        for (int i = 0; i < segments.Count; i++)
+        {
+            if (i > 0)
+                breadcrumbs.Children.Add(new TextBlock { Text = "›", Opacity = 0.45, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Margin = new Thickness(1, 0) });
+            var seg = segments[i];
+            bool isLast = i == segments.Count - 1;
+            var btn = new Button { Content = seg.Label, Classes = { "crumb" } };
+            if (isLast) btn.Classes.Add("current");
+            else btn.Click += async (_, _) => { if (!busy) await Guard(() => LoadLocationAsync(seg.Target)); };
+            breadcrumbs.Children.Add(btn);
+        }
+    }
     void UpdateListingStatus()
     {
         if (listing == null) return;
@@ -551,20 +700,28 @@ public sealed partial class MainWindow : AppWindow
         string count = !string.IsNullOrEmpty(search.Text) && files.ItemCount != listing.Entries.Length
             ? $"{files.ItemCount} / {listing.Entries.Length}"
             : listing.Entries.Length == 1 ? Text["OneEntry"] : Text.Format("EntryCount", listing.Entries.Length);
+        var selected = files.SelectedItems.Cast<BrowserEntry>().ToArray();
+        string selectionBadge = selected.Length > 0
+            ? " · " + Text.Format("SelectedCount", selected.Length, FormatSize(selected.Where(e => !e.IsDirectory).Sum(e => Math.Max(0L, e.Size))))
+            : "";
         string encodingBadge = string.Equals(Settings.TextEncoding, "auto", StringComparison.OrdinalIgnoreCase) ? "" : " · " + Settings.TextEncoding;
-        status.Text = scope + " · " + count + encodingBadge;
+        status.Text = scope + " · " + count + selectionBadge + encodingBadge;
     }
     sealed record FolderNode(string Title, ResourceLocation Location, bool Child = false);
     void BuildFolders()
     {
-        if (listing == null) {folders.ItemsSource=Array.Empty<FolderNode>();return;}
+        if (listing == null) { folders.ItemsSource = Array.Empty<FolderNode>(); return; }
         // Data only: ListBox virtualizes the current level instead of creating a control per directory.
         var nodes = new List<FolderNode>();
         foreach (var root in roots.Where(r => r.RootPath != listing.Location.RootPath)) nodes.Add(new(Path.GetFileName(root.RootPath), root));
-        nodes.Add(new(Text["AllFiles"],listing.Location));
-        foreach (var entry in listing.Entries.Where(e=>e.IsDirectory))
-            nodes.Add(new(entry.DisplayName, listing.Physical ? new(Path.Combine(listing.Location.RootPath,entry.Name)) : listing.Location.EnterDirectory(entry.Name), true));
-        folders.ItemsSource = nodes;
+        int currentIndex = nodes.Count;
+        nodes.Add(new(Text["AllFiles"], listing.Location));
+        foreach (var entry in listing.Entries.Where(e => e.IsDirectory))
+            nodes.Add(new(entry.DisplayName, listing.Physical ? new(Path.Combine(listing.Location.RootPath, entry.Name)) : listing.Location.EnterDirectory(entry.Name), true));
+        bool previous = updatingRows;
+        updatingRows = true;
+        try { folders.ItemsSource = nodes; folders.SelectedIndex = currentIndex; }
+        finally { updatingRows = previous; }
     }
     void RefreshFiles(int delay = 0) => _ = Guard(() => RefreshFilesAsync(delay));
     async Task RefreshFilesAsync(int delay = 0, BrowserTab restoring = null, bool updatePreview = true)
@@ -659,7 +816,7 @@ public sealed partial class MainWindow : AppWindow
     {
         ++generation; previewCancellation?.Cancel(); StopAudio();
         previewEntry = null; preview = null; previewPrompt.IsVisible = true; bitmap?.Dispose(); bitmap = null; image.Source = null;
-        imageScroll.IsVisible = text.IsVisible = audioControls.IsVisible = pageControls.IsVisible = previewEncoding.IsVisible = previewInfo.IsVisible = false;
+        imageScroll.IsVisible = imageControls.IsVisible = text.IsVisible = audioControls.IsVisible = pageControls.IsVisible = previewEncoding.IsVisible = previewInfo.IsVisible = false;
         text.Text = previewInfo.Text = "";
         UpdateCommands();
     }
@@ -706,13 +863,18 @@ public sealed partial class MainWindow : AppWindow
             if(result.Image!=null)prepared=await Task.Run(()=>PrepareBitmap(result),cancel.Token);
             if(ticket!=generation || isClosed) {prepared?.Dispose();return;}
             preview=result;previewPrompt.IsVisible=false;bitmap?.Dispose();bitmap=prepared;image.Source=bitmap;
-            imageScroll.IsVisible=result.Kind is "image" or "video";audioControls.IsVisible=result.Kind is "audio" or "video";
+            imageScroll.IsVisible=result.Kind is "image" or "video";
+            imageControls.IsVisible = result.Kind == "image";
+            audioControls.IsVisible=result.Kind is "audio" or "video";
             text.IsVisible=result.Kind is "text" or "binary";pageControls.IsVisible=text.IsVisible;
+            bool paged = result.Offset > 0 || result.More;
+            prevPageButton.IsVisible = nextPageButton.IsVisible = paged;
             jumpToOffset.IsVisible = result.Kind == "binary";
             if (forceHex) UpdatePreviewEncodings("hex", entry);
             previewInfo.Text=result.Kind is "text" or "binary"?result.Title:result.Text;
             previewInfo.IsVisible = !string.IsNullOrEmpty(previewInfo.Text);
             text.Text = result.Text;
+            UpdateImagePreviewChrome();
             ApplyPreviewWrap();
             UpdateCommands();
         }
@@ -725,7 +887,7 @@ public sealed partial class MainWindow : AppWindow
                 {
                     preview = null;
                     image.Source = null; bitmap?.Dispose(); bitmap = null;
-                    imageScroll.IsVisible = audioControls.IsVisible = text.IsVisible = pageControls.IsVisible = false;
+                    imageScroll.IsVisible = imageControls.IsVisible = audioControls.IsVisible = text.IsVisible = pageControls.IsVisible = false;
                 }
                 previewPrompt.IsVisible = false;
                 string message = forceHex && (e is WorkerOperationException { RemoteType: "ArgumentOutOfRangeException" } or ArgumentOutOfRangeException)
@@ -735,6 +897,31 @@ public sealed partial class MainWindow : AppWindow
             }
         }
         finally { if (ReferenceEquals(previewCancellation, cancel)) previewCancellation = null; UpdateCommands(); }
+    }
+    static IBrush CreateCheckerboardBrush(bool dark)
+    {
+        var a = new SolidColorBrush(dark ? Color.FromRgb(42, 42, 46) : Color.FromRgb(234, 234, 238));
+        var b = new SolidColorBrush(dark ? Color.FromRgb(56, 56, 62) : Color.FromRgb(248, 248, 250));
+        var group = new DrawingGroup();
+        group.Children.Add(new GeometryDrawing { Brush = a, Geometry = new RectangleGeometry(new Rect(0, 0, 16, 16)) });
+        group.Children.Add(new GeometryDrawing { Brush = b, Geometry = new RectangleGeometry(new Rect(0, 0, 8, 8)) });
+        group.Children.Add(new GeometryDrawing { Brush = b, Geometry = new RectangleGeometry(new Rect(8, 8, 8, 8)) });
+        return new DrawingBrush(group)
+        {
+            TileMode = TileMode.Tile,
+            SourceRect = new RelativeRect(0, 0, 16, 16, RelativeUnit.Absolute),
+            DestinationRect = new RelativeRect(0, 0, 16, 16, RelativeUnit.Absolute)
+        };
+    }
+    void UpdateImagePreviewChrome()
+    {
+        if (fitToggle == null) return;
+        bool dark = Avalonia.Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        imageFrame.Background = Settings.ImageCheckerboard && preview?.Kind == "image" ? CreateCheckerboardBrush(dark) : Brushes.Transparent;
+        fitToggle.Content = Settings.FitImage ? Text["FitImage"] : Text["ActualSize"];
+        fitToggle.Classes.Set("active", Settings.FitImage);
+        gridToggle.Content = Text["Checkerboard"];
+        gridToggle.Classes.Set("active", Settings.ImageCheckerboard);
     }
     void ApplySettings(bool save = true)
     {
@@ -749,6 +936,7 @@ public sealed partial class MainWindow : AppWindow
         MaterialTheme.Apply(Settings);
         menu.IsVisible = true; toolbar.IsVisible = Settings.ToolbarVisible; footer.IsVisible = Settings.StatusVisible;
         image.Stretch = Settings.FitImage ? Stretch.Uniform : Stretch.None;
+        UpdateImagePreviewChrome();
         wrap.IsChecked = Settings.WrapText; ApplyPreviewWrap();
         imageScroll.HorizontalScrollBarVisibility = imageScroll.VerticalScrollBarVisibility = Settings.FitImage ?
             Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
@@ -845,9 +1033,9 @@ public sealed partial class MainWindow : AppWindow
     void SetBusy(bool value)
     {
         busy = value; progress.IsIndeterminate = progress.IsVisible = value; footer.IsVisible = Settings.StatusVisible || value; status.Classes.Remove("error");
-        path.IsEnabled = search.IsEnabled = folders.IsEnabled = !value;
+        path.IsEnabled = search.IsEnabled = folders.IsEnabled = breadcrumbBar.IsEnabled = !value;
         files.IsEnabled = !value && files.ItemCount > 0;
-        advancedButton.IsEnabled = pageControls.IsEnabled = previewEncoding.IsEnabled = audioControls.IsEnabled = !value;
+        advancedButton.IsEnabled = pageControls.IsEnabled = imageControls.IsEnabled = previewEncoding.IsEnabled = audioControls.IsEnabled = !value;
         if (value) advancedFlyout.Hide();
         UpdateCommands();
     }

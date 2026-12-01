@@ -111,8 +111,8 @@
   "Parameter.Version": "格式版本",
   "Parameter.WebName": "网页编码名称",
   "Parameter.WindowsCodePage": "Windows 代码页",
-  "Process": "处理资源",
-  "Selection": "选择与操作",
+  "Process": "处理",
+  "Selection": "选择",
   "Color": "种子色",
   "DynamicColors": "使用系统动态色",
   "AllFilesAccess": "允许访问共享存储…",
@@ -722,5 +722,13 @@
   "Error.Unterminated Luca archive filename.": "Luca 归档文件名缺少结束标记。",
   "Error.Unterminated Luca script string.": "Luca 脚本字符串缺少结束标记。",
   "Error.Invalid compressed script data.": "压缩脚本数据无效。",
-  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "请选择 Luca System 游戏方案。CLI 可使用 --options 或 --scheme。"
+  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "请选择 Luca System 游戏方案。CLI 可使用 --options 或 --scheme。",
+  "SelectedCount": "已选 {0} 项 · {1}",
+  "Checkerboard": "透明网格",
+  "ActualSize": "1:1 原图",
+  "ResourceLimits": "解码与资源上限",
+  "SelectFormatHint": "请在左侧选择一个格式以调整其参数。",
+  "CopyDiagnostics": "复制环境信息",
+  "Copied": "已复制",
+  "ClearSearch": "清空搜索"
 }

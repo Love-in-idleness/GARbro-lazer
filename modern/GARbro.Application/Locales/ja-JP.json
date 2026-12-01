@@ -111,8 +111,8 @@
   "Parameter.Version": "形式のバージョン",
   "Parameter.WebName": "Web 文字コード名",
   "Parameter.WindowsCodePage": "Windows コードページ",
-  "Process": "リソース処理",
-  "Selection": "選択と操作",
+  "Process": "処理",
+  "Selection": "選択",
   "Color": "基準色",
   "DynamicColors": "システムのダイナミックカラーを使用",
   "AllFilesAccess": "共有ストレージへのアクセスを許可…",
@@ -722,5 +722,13 @@
   "Error.Unterminated Luca archive filename.": "Luca アーカイブのファイル名に終端がありません。",
   "Error.Unterminated Luca script string.": "Luca スクリプト文字列に終端がありません。",
   "Error.Invalid compressed script data.": "圧縮されたスクリプトデータが不正です。",
-  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "Luca System のゲーム設定を選択してください。CLI では --options または --scheme を指定します。"
+  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "Luca System のゲーム設定を選択してください。CLI では --options または --scheme を指定します。",
+  "SelectedCount": "{0} 件選択 · {1}",
+  "Checkerboard": "透過グリッド",
+  "ActualSize": "原寸 (1:1)",
+  "ResourceLimits": "デコードとリソース上限",
+  "SelectFormatHint": "左の一覧から形式を選ぶと設定を編集できます。",
+  "CopyDiagnostics": "環境情報をコピー",
+  "Copied": "コピーしました",
+  "ClearSearch": "検索をクリア"
 }

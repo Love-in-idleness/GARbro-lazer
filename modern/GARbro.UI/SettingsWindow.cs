@@ -21,10 +21,10 @@ public sealed class SettingsWindow : AppWindow
         var working = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings));
         working.SessionFormatSettings = new(settings.SessionFormatSettings);
         var invalidFields = new Dictionary<string, string>();
-        var body = Dialogs.Panel(); var tabs = new TabControl(); body.Children.Add(tabs);
+        bool saved = false;
+        var tabs = new TabControl();
         var general = new StackPanel { Spacing = 10, Margin = new Avalonia.Thickness(10) };
         var appearance = new StackPanel { Spacing = 10, Margin = new Avalonia.Thickness(10) };
-        var decoding = new StackPanel { Spacing = 10, Margin = new Avalonia.Thickness(10) };
         ComboBox Choice(string key, string[] values, string selected)
         {
             var panel = key == "Theme" ? appearance : general;
@@ -37,12 +37,27 @@ public sealed class SettingsWindow : AppWindow
         var theme = Choice("Theme", new[] { "system", "light", "dark" }, working.Theme);
         appearance.Children.Add(Dialogs.Label(text, "Color")); var color = new TextBox { Text = working.SeedColor, Name = "SeedColor" }; appearance.Children.Add(color);
         var dynamic = new CheckBox { Content = text["DynamicColors"], IsChecked = working.DynamicColors, IsEnabled = UiPlatform.DynamicColor != null };
+        void PreviewAppearance()
+        {
+            string seed = color.Text?.Trim() ?? "";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(seed, "^#[0-9a-fA-F]{6}$")) return;
+            MaterialTheme.Apply(new AppSettings
+            {
+                Theme = (theme.SelectedItem as UiChoice)?.Value ?? working.Theme,
+                SeedColor = seed,
+                DynamicColors = dynamic.IsChecked == true
+            });
+        }
+        theme.SelectionChanged += (_, _) => PreviewAppearance();
+        color.TextChanged += (_, _) => PreviewAppearance();
+        dynamic.IsCheckedChanged += (_, _) => PreviewAppearance();
+        Closed += (_, _) => { if (!saved) MaterialTheme.Apply(settings); };
         var swatches = new WrapPanel { Margin = new Avalonia.Thickness(0, 4) };
         foreach (var swatch in new[] { ("Purple", "#6750A4"), ("Blue", "#3561A8"), ("Green", "#006C4C"), ("Rose", "#984061"), ("Amber", "#855400") })
         {
             var button = new Button { Width = 40, Height = 40, Margin = new Avalonia.Thickness(0, 0, 8, 0), Background = Avalonia.Media.Brush.Parse(swatch.Item2), CornerRadius = new Avalonia.CornerRadius(20) };
             ToolTip.SetTip(button, text[swatch.Item1]); Avalonia.Automation.AutomationProperties.SetName(button, text[swatch.Item1]);
-            button.Click += (_, _) => { color.Text = swatch.Item2; dynamic.IsChecked = false; }; swatches.Children.Add(button);
+            button.Click += (_, _) => { color.Text = swatch.Item2; dynamic.IsChecked = false; PreviewAppearance(); }; swatches.Children.Add(button);
         }
         appearance.Children.Add(swatches); appearance.Children.Add(dynamic);
         if (UiPlatform.IsMobile)
@@ -60,23 +75,50 @@ public sealed class SettingsWindow : AppWindow
             general.Children.Add(cache); general.Children.Add(new TextBlock { Text = text["CacheHint"], Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         }
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        decoding.Children.Add(Dialogs.Label(text, "Time")); var time = new NumericUpDown { Minimum = 1, Maximum = 86400, Value = (decimal)working.TimeoutSeconds }; decoding.Children.Add(time);
-        decoding.Children.Add(Dialogs.Label(text, "Memory")); var memory = new NumericUpDown { Minimum = 64, Maximum = 1048576, Value = working.MemoryMiB }; decoding.Children.Add(memory);
-        general.Children.Add(Dialogs.Label(text, "DefaultOutput")); var output = Dialogs.PathBox(working.OutputDirectory); general.Children.Add(output);
+        general.Children.Add(Dialogs.Label(text, "DefaultOutput")); var output = Dialogs.PathBox(working.OutputDirectory);
         var browse = new Button { Content = text["Browse"] }; browse.Click += async (_, _) =>
-        { var folder = await UiPlatform.Storage.PickOutputAsync(true); if (folder != null) Dialogs.SetPath(output, folder.LocalPath); }; general.Children.Add(browse);
+        { var folder = await UiPlatform.Storage.PickOutputAsync(true); if (folder != null) Dialogs.SetPath(output, folder.LocalPath); };
+        general.Children.Add(Dialogs.PathRow(output, browse));
+        var limitsHeader = new TextBlock { Text = text["ResourceLimits"], Classes = { "sectionTitle" }, Margin = new Avalonia.Thickness(0, 8, 0, 0) };
+        general.Children.Add(limitsHeader);
+        var limitsGrid = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 12 };
+        var timeBox = new StackPanel { Spacing = 6 }; timeBox.Children.Add(Dialogs.Label(text, "Time"));
+        var time = new NumericUpDown { Minimum = 1, Maximum = 86400, Value = (decimal)working.TimeoutSeconds }; timeBox.Children.Add(time);
+        var memoryBox = new StackPanel { Spacing = 6 }; memoryBox.Children.Add(Dialogs.Label(text, "Memory"));
+        var memory = new NumericUpDown { Minimum = 64, Maximum = 1048576, Value = working.MemoryMiB }; memoryBox.Children.Add(memory);
+        limitsGrid.Children.Add(timeBox); Grid.SetColumn(memoryBox, 1); limitsGrid.Children.Add(memoryBox);
+        general.Children.Add(limitsGrid);
         var fit = new CheckBox { Content = text["FitImage"], IsChecked = working.FitImage }; var wrap = new CheckBox { Content = text["Wrap"], IsChecked = working.WrapText };
         appearance.Children.Add(fit); appearance.Children.Add(wrap);
-        foreach (var tab in new[] { ("General", general), ("Appearance", appearance), ("Decoding", decoding) })
-            tabs.Items.Add(new TabItem { Name = tab.Item1, Header = text[tab.Item1], Content = tab.Item2 });
-        var formatPanel = new Grid { ColumnDefinitions = new("180,*"), ColumnSpacing = 12, Height = 450 };
-        var list = new ListBox { Name = "FormatList", ItemsSource = formats.Where(f => f.Settings.Length > 0).ToArray(), DisplayMemberBinding = new Binding("Tag") };
-        var fields = new StackPanel { Spacing = 8 }; var fieldsScroll = new ScrollViewer { Content = fields }; Grid.SetColumn(fieldsScroll, 1);
-        formatPanel.Children.Add(list); formatPanel.Children.Add(fieldsScroll);
+        ScrollViewer Scroll(Control c) => new() { Content = c, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        tabs.Items.Add(new TabItem { Name = "General", Header = text["General"], Content = Scroll(general) });
+        tabs.Items.Add(new TabItem { Name = "Appearance", Header = text["Appearance"], Content = Scroll(appearance) });
+        var configurableFormats = formats.Where(f => f.Settings.Length > 0).ToArray();
+        var formatPanel = new Grid { ColumnDefinitions = new("210,*"), RowDefinitions = new("Auto,*"), ColumnSpacing = 14, RowSpacing = 8, Margin = new Avalonia.Thickness(10) };
+        var formatSearch = new TextBox { Name = "FormatSearch", PlaceholderText = text["Search"] };
+        var list = new ListBox { Name = "FormatList", ItemsSource = configurableFormats, DisplayMemberBinding = new Binding("Tag") };
+        formatSearch.TextChanged += (_, _) =>
+        {
+            string query = formatSearch.Text?.Trim() ?? "";
+            list.ItemsSource = string.IsNullOrEmpty(query)
+                ? configurableFormats
+                : configurableFormats.Where(f => (f.Tag + " " + f.Description + " " + string.Join(" ", f.Extensions)).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        };
+        Grid.SetRow(list, 1);
+        var fields = new StackPanel { Spacing = 8 };
+        fields.Children.Add(new TextBlock { Text = text["SelectFormatHint"], Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 6, 0, 0) });
+        var fieldsScroll = new ScrollViewer { Content = fields, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        Grid.SetColumn(fieldsScroll, 1); Grid.SetRowSpan(fieldsScroll, 2);
+        formatPanel.Children.Add(formatSearch); formatPanel.Children.Add(list); formatPanel.Children.Add(fieldsScroll);
         list.SelectionChanged += (_, _) =>
         {
             fields.Children.Clear();
-            if (list.SelectedItem is not ResourceFormatInfo format) return;
+            if (list.SelectedItem is not ResourceFormatInfo format)
+            {
+                fields.Children.Add(new TextBlock { Text = text["SelectFormatHint"], Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 6, 0, 0) });
+                return;
+            }
+            fields.Children.Add(new TextBlock { Text = format.Tag + (string.IsNullOrWhiteSpace(format.Description) ? "" : " · " + format.Description), FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 0, 0, 4) });
             foreach (var setting in format.Settings)
             {
                 string key = format.Id + "/" + setting.Name;
@@ -144,10 +186,13 @@ public sealed class SettingsWindow : AppWindow
         var shortcuts = new ShortcutSettingsPanel(working, text);
         tabs.Items.Add(new TabItem { Name = "Shortcuts", Header = text["Shortcuts"], Content = shortcuts });
         foreach (var tab in tabs.Items.OfType<TabItem>()) { tab.FontSize = 14; tab.Padding = new Avalonia.Thickness(12, 8); }
-        tabs.SelectedItem = tabs.Items.OfType<TabItem>().FirstOrDefault(t => t.Name == section) ?? tabs.Items[0];
-        if (UiPlatform.IsMobile) { body.Children.Remove(tabs); body.Children.Insert(0, Dialogs.ResponsivePages(tabs)); }
-        var error = new TextBlock { Name = "SettingsError", Classes = { "error" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap }; body.Children.Add(error);
-        Content = Dialogs.Frame(this, body, Dialogs.Button(text, "Save", () =>
+        string targetSection = section == "Decoding" ? "General" : section;
+        tabs.SelectedItem = tabs.Items.OfType<TabItem>().FirstOrDefault(t => t.Name == targetSection) ?? tabs.Items[0];
+        var error = new TextBlock { Name = "SettingsError", Classes = { "error" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var footer = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(10, 8, 10, 4) };
+        footer.Children.Add(error);
+        var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+        actions.Children.Add(Dialogs.Button(text, "Save", () =>
         {
             try
             {
@@ -158,9 +203,17 @@ public sealed class SettingsWindow : AppWindow
                 working.TimeoutSeconds = (double)(time.Value ?? 300); working.MemoryMiB = (long)(memory.Value ?? 1024);
                 working.OutputDirectory = Dialogs.PathValue(output)?.Trim() ?? ""; working.FitImage = fit.IsChecked == true; working.WrapText = wrap.IsChecked == true; working.Validate();
                 foreach (var property in typeof(AppSettings).GetProperties().Where(p => p.CanWrite)) property.SetValue(settings, property.GetValue(working));
+                saved = true;
                 Close(true);
             }
             catch (Exception e) { error.Text = text.ErrorMessage(e.Message); }
-        }), Dialogs.Button(text, "Cancel", () => Close(false)));
+        }));
+        actions.Children.Add(Dialogs.Button(text, "Cancel", () => Close(false)));
+        footer.Children.Add(actions);
+        var root = new DockPanel { Margin = new Avalonia.Thickness(12) };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(footer);
+        root.Children.Add(UiPlatform.IsMobile ? Dialogs.ResponsivePages(tabs) : tabs);
+        Content = root;
     }
 }

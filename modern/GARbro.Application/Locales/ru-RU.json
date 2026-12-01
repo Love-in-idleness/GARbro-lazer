@@ -111,8 +111,8 @@
   "Parameter.Version": "Версия формата",
   "Parameter.WebName": "Веб-имя кодировки",
   "Parameter.WindowsCodePage": "Кодовая страница Windows",
-  "Process": "Обработка ресурсов",
-  "Selection": "Выбор и действия",
+  "Process": "Обработка",
+  "Selection": "Выбор",
   "Color": "Основной цвет",
   "DynamicColors": "Использовать системные динамические цвета",
   "AllFilesAccess": "Разрешить доступ к общему хранилищу…",
@@ -722,5 +722,13 @@
   "Error.Unterminated Luca archive filename.": "Отсутствует конец: имя файла архива Luca.",
   "Error.Unterminated Luca script string.": "Отсутствует конец: строка сценария Luca.",
   "Error.Invalid compressed script data.": "Некорректные сжатые данные сценария.",
-  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "Выберите схему игры Luca System. В CLI используйте --options или --scheme."
+  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "Выберите схему игры Luca System. В CLI используйте --options или --scheme.",
+  "SelectedCount": "Выбрано: {0} · {1}",
+  "Checkerboard": "Сетка фона",
+  "ActualSize": "1:1",
+  "ResourceLimits": "Лимиты декодирования",
+  "SelectFormatHint": "Выберите формат слева для настройки параметров.",
+  "CopyDiagnostics": "Копировать сведения",
+  "Copied": "Скопировано",
+  "ClearSearch": "Очистить поиск"
 }

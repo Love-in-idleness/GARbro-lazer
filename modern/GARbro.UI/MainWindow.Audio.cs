@@ -17,27 +17,47 @@ public sealed partial class MainWindow
     bool seeking;
     void BuildPlayback()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(Button("Play"));
-        row.Children.Add(Button("Pause"));
-        row.Children.Add(Button("Stop"));
-        playbackInfo.FontSize=12;playbackInfo.Classes.Add("muted");
-        position.MinHeight=0;position.Height=24;volume.MinHeight=0;volume.Height=24;
-        var volumeRow=new Grid {ColumnDefinitions=new("Auto,*"),ColumnSpacing=12};
-        var volumeLabel=Label("Volume");volumeLabel.VerticalAlignment=VerticalAlignment.Center;volumeLabel.FontSize=12;
-        volumeRow.Children.Add(volumeLabel);Grid.SetColumn(volume,1);volumeRow.Children.Add(volume);
-        audioControls.Spacing=4;
-        audioControls.Children.Add(row);audioControls.Children.Add(playbackInfo);audioControls.Children.Add(position);audioControls.Children.Add(volumeRow);
+        Button MediaButton(string key, string name)
+        {
+            var button = Button(key, false);
+            button.Name = name;
+            button.Content = MaterialIcons.Create(key, 20);
+            button.Classes.Add("iconMenu");
+            button.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Bind(key));
+            return button;
+        }
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        controls.Children.Add(MediaButton("Play", "PlayMedia"));
+        controls.Children.Add(MediaButton("Pause", "PauseMedia"));
+        controls.Children.Add(MediaButton("Stop", "StopMedia"));
+        playbackInfo.FontSize = 12; playbackInfo.Classes.Add("muted"); playbackInfo.VerticalAlignment = VerticalAlignment.Center; playbackInfo.HorizontalAlignment = HorizontalAlignment.Right;
+        var topRow = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 8 };
+        topRow.Children.Add(controls); Grid.SetColumn(playbackInfo, 1); topRow.Children.Add(playbackInfo);
+        position.MinHeight = 0; position.Height = 24; position.IsEnabled = false;
+        volume.MinHeight = 0; volume.Height = 24; volume.Width = 120;
+        var volumeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        var volumeIcon = MaterialIcons.Create("Audio", 16); volumeIcon.Opacity = 0.7;
+        volumeRow.Children.Add(volumeIcon); volumeRow.Children.Add(volume);
+        ToolTip.SetTip(volume, CommandTip("Volume"));
+        audioControls.Spacing = 4;
+        audioControls.Children.Add(topRow); audioControls.Children.Add(position); audioControls.Children.Add(volumeRow);
         volume.Value = Settings.Volume; volume.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { Settings.Volume = volume.Value; if (Playback != null) Playback.Volume = volume.Value; } };
         position.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty && !changingPosition && Playback != null && !seeking) Playback.Position = position.Value; };
         position.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, _) => seeking = true, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         position.AddHandler(Avalonia.Input.InputElement.PointerReleasedEvent, (_, _) => { seeking = false; if (Playback != null) Playback.Position = position.Value; }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+        static string FormatClock(double seconds)
+        {
+            var span = TimeSpan.FromSeconds(Math.Max(0, seconds));
+            return span.TotalHours >= 1 ? span.ToString(@"hh\:mm\:ss") : span.ToString(@"mm\:ss");
+        }
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         timer.Tick += (_, _) =>
         {
-            var playback = Playback; if (playback == null) return;
+            var playback = Playback;
+            position.IsEnabled = playback != null;
+            if (playback == null) return;
             changingPosition = true; position.Maximum = Math.Max(1, playback.Duration); if (!seeking) position.Value = playback.Position; changingPosition = false;
-            playbackInfo.Text = TimeSpan.FromSeconds(playback.Position).ToString(@"hh\:mm\:ss") + " / " + TimeSpan.FromSeconds(playback.Duration).ToString(@"hh\:mm\:ss");
+            playbackInfo.Text = FormatClock(playback.Position) + " / " + FormatClock(playback.Duration);
             if (videoPlayer?.Warning is string warning) playbackInfo.Text += " · " + Text[warning];
         };
         timer.Start(); Closed += (_, _) => timer.Stop();
@@ -103,6 +123,8 @@ public sealed partial class MainWindow
     Task mediaCleanup = Task.CompletedTask, preparationFinished=Task.CompletedTask;
     void StopAudio()
     {
+        position.IsEnabled = false;
+        changingPosition = true; position.Value = 0; changingPosition = false;
         if(mediaPreparation==null && videoPlayer==null && player==null && audioDirectory==null){playbackInfo.Text="";return;}
         mediaPreparation?.Cancel();
         var preparing=preparationFinished;

@@ -172,12 +172,13 @@ public sealed class UiResponsivenessAndStyleTests
             files.ContextMenu.Close();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
 
-            var settingsDialog = new SettingsWindow(store.Load(), new DesktopText("zh-CN"), Array.Empty<ResourceFormatInfo>(), "Decoding");
+            var settingsDialog = new SettingsWindow(store.Load(), new DesktopText("zh-CN"), Array.Empty<ResourceFormatInfo>(), "General");
             var pending = settingsDialog.ShowDialog<bool>(window);
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             await Task.Delay(60, TestContext.Current.CancellationToken);
             var tabItem = settingsDialog.GetVisualDescendants().OfType<TabItem>().First();
             Assert.True(tabItem.CornerRadius.TopLeft >= 12);
+            Assert.NotNull(settingsDialog.GetLogicalDescendants().OfType<TextBox>().Single(t => t.Name == "FormatSearch"));
             if (snapshots != null)
             {
                 using (var sframe = settingsDialog.DesktopHost.CaptureRenderedFrame())
@@ -185,6 +186,34 @@ public sealed class UiResponsivenessAndStyleTests
             }
             settingsDialog.Close(false);
             await pending;
+
+            var helpDialog = new HelpWindow(new DesktopText("zh-CN"), store.Load(), Array.Empty<ResourceFormatInfo>(), "Manual", store);
+            var helpPending = helpDialog.ShowDialog(window);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            await Task.Delay(60, TestContext.Current.CancellationToken);
+            Assert.NotEmpty(helpDialog.GetVisualDescendants().OfType<SelectableTextBlock>());
+            if (snapshots != null)
+            {
+                using (var hframe = helpDialog.DesktopHost.CaptureRenderedFrame())
+                    hframe.Save(Path.Combine(snapshots, "help-manual-light.png"), new PngBitmapEncoderOptions());
+            }
+            var helpTabs = helpDialog.GetVisualDescendants().OfType<TabControl>().First();
+            helpTabs.SelectedIndex = 3; // Troubleshoot
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            await Task.Delay(60, TestContext.Current.CancellationToken);
+            Assert.NotNull(helpDialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CopyDiagnostics"));
+            if (snapshots != null)
+            {
+                using (var tframe = helpDialog.DesktopHost.CaptureRenderedFrame())
+                    tframe.Save(Path.Combine(snapshots, "help-troubleshoot-light.png"), new PngBitmapEncoderOptions());
+            }
+            helpDialog.Close();
+            await helpPending;
+
+            Assert.Equal(2, window.GetVisualDescendants().OfType<GridSplitter>().Count());
+            Assert.True(window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "BreadcrumbBar").IsVisible);
+            Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PreviousPage").IsVisible);
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), tb => tb.Text?.Contains("已选 1 项") == true);
 
             if (snapshots != null)
             {
@@ -199,9 +228,10 @@ public sealed class UiResponsivenessAndStyleTests
                     aframe.Save(Path.Combine(snapshots, "main-advanced-open.png"), new PngBitmapEncoderOptions());
                 flyout.Hide();
 
-                // Dark theme verification screenshot with image preview.
+                // Dark theme verification screenshot with image preview + checkerboard toggles.
                 files.SelectedIndex = files.Items.OfType<BrowserEntry>().ToList().FindIndex(e => e.Name == "sample.png");
                 await Until(() => window.GetVisualDescendants().OfType<Image>().Any(i => i.Name == "PreviewImage" && i.Source != null));
+                Assert.True(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ToggleCheckerboard").IsVisible);
                 MaterialTheme.Apply(new AppSettings { Language = "zh-CN", Theme = "dark", DynamicColors = false });
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 await Task.Delay(60, TestContext.Current.CancellationToken);

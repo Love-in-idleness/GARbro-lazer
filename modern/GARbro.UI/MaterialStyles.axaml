@@ -213,6 +213,60 @@
     <Setter Property="CornerRadius" Value="24" /><Setter Property="Padding" Value="8" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <Style Selector="Button.menuTab">
+    <Setter Property="MinHeight" Value="34" /><Setter Property="Height" Value="34" />
+    <Setter Property="CornerRadius" Value="10" /><Setter Property="Padding" Value="10,4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="Button.menuTab:pointerover">
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
+  </Style>
+  <Style Selector="Button.previewToggle">
+    <Setter Property="MinHeight" Value="28" /><Setter Property="Height" Value="28" />
+    <Setter Property="CornerRadius" Value="14" /><Setter Property="Padding" Value="10,2" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
+  </Style>
+  <Style Selector="Button.previewToggle.active">
+    <Setter Property="Background" Value="{DynamicResource M3SecondaryContainer}" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSecondaryContainer}" />
+  </Style>
+  <Style Selector="Button.searchClear">
+    <Setter Property="Width" Value="24" /><Setter Property="Height" Value="24" />
+    <Setter Property="MinHeight" Value="24" /><Setter Property="Padding" Value="4" />
+    <Setter Property="CornerRadius" Value="12" /><Setter Property="Margin" Value="0,0,4,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurfaceVariant}" />
+  </Style>
+  <Style Selector="Button.crumb">
+    <Setter Property="MinHeight" Value="26" /><Setter Property="Height" Value="26" />
+    <Setter Property="CornerRadius" Value="8" /><Setter Property="Padding" Value="8,2" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurfaceVariant}" />
+  </Style>
+  <Style Selector="Button.crumb:pointerover">
+    <Setter Property="Background" Value="{DynamicResource M3SurfaceContainerHigh}" />
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
+  </Style>
+  <Style Selector="Button.crumb.current">
+    <Setter Property="Foreground" Value="{DynamicResource M3OnSurface}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="GridSplitter.paneSplitter">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="ResizeDirection" Value="Columns" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="GridSplitter.paneSplitter:pointerover">
+    <Setter Property="Background" Value="{DynamicResource M3OutlineVariant}" />
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
   <Style Selector="Button.advancedToggle">
     <Setter Property="MinHeight" Value="36" /><Setter Property="Height" Value="36" />
     <Setter Property="CornerRadius" Value="18" /><Setter Property="Padding" Value="12,6" />

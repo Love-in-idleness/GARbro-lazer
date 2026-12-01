@@ -25,12 +25,20 @@ public sealed class AppSettings
     public bool ToolbarVisible { get; set; } = true;
     public bool StatusVisible { get; set; } = true;
     public bool FitImage { get; set; } = true;
+    public bool ImageCheckerboard { get; set; } = true;
     public bool WrapText { get; set; } = true;
     public string Sort { get; set; } = "name";
     public bool SortDescending { get; set; }
     public double Width { get; set; } = 1180;
     public double Height { get; set; } = 780;
+    public double FolderPaneWidth { get; set; } = 175;
+    public double PreviewPaneWidth { get; set; } = 380;
     public double Volume { get; set; } = 1;
+    public int LastOverwritePolicy { get; set; }
+    public bool LastRecursiveExtraction { get; set; }
+    public string LastImageOutputFormat { get; set; } = "";
+    public string LastAudioOutputFormat { get; set; } = "";
+    public string LastVideoOutputFormat { get; set; } = "";
     public List<string> Recent { get; set; } = new();
     public Dictionary<string, JsonElement> FormatSettings { get; set; } = new();
     public Dictionary<string, string[]> ShortcutBindings { get; set; } = new();

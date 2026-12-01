@@ -8,7 +8,7 @@ Installed DEB, MSIX, Flatpak and macOS apps register in your file manager's **Op
 
 ## Tabs and browsing
 
-The six outlined icon menus at the top group **File, Process, Selection, View, Settings and Help** (hover over any icon to see its label).
+The top menu bar groups **File, Process, Selection, View, Settings and Help** on the left with **Advanced** on the right (compacting to icons on narrow windows). Clickable breadcrumbs below the location bar jump directly to any parent folder or archive, and the three pane dividers can be dragged to resize (double-click to reset).
 
 - **Single window with tabs**: opening or dropping multiple files/folders creates a tab for each; reopening an active resource selects its existing tab. Subsequent launches and Open With actions forward to the existing window. Each tab retains its own location, navigation history, search query, encoding and selection.
 - **Browse resources**: open via **File → Open / Open folder** or drag and drop. Double-click folders or archives (including nested archives) to enter them; navigate with Back, Forward and Up. Right-click or middle-click a list row to choose **Open in New Tab** while preserving the current tab.

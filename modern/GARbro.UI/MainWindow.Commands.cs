@@ -168,11 +168,18 @@ public sealed partial class MainWindow
         view.Items.Add(sort);
         foreach (string key in new[] { "Toolbar", "Statusbar" })
         { var item = Item(key); item.ToggleType = MenuItemToggleType.CheckBox; item.IsChecked = key == "Toolbar" ? Settings.ToolbarVisible : Settings.StatusVisible; view.Items.Add(item); }
-        var settings = GroupMenu("General", "Appearance", "Decoding", "Formats", "Shortcuts");
+        var settings = GroupMenu("General", "Appearance", "Formats", "Shortcuts");
         var help = GroupMenu(HelpPages);
         foreach (var group in new[] { ("File", file), ("Process", process), ("Selection", selection), ("View", view), ("Settings", settings), ("Help", help) })
         {
-            var button = new Button { Name = "Menu" + group.Item1, Content = MaterialIcons.Create(group.Item1), ContextMenu = group.Item2, Classes = { "iconMenu" } };
+            var content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            content.Children.Add(MaterialIcons.Create(group.Item1, 17));
+            var caption = Label(group.Item1);
+            caption.Name = "MenuLabel";
+            caption.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            caption.IsVisible = Bounds.Width == 0 || Bounds.Width >= 720;
+            content.Children.Add(caption);
+            var button = new Button { Name = "Menu" + group.Item1, Content = content, ContextMenu = group.Item2, Classes = { "menuTab" } };
             button.Bind(ToolTip.TipProperty, Bind(group.Item1)); button.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Bind(group.Item1));
             button.Click += (_, _) => button.ContextMenu.Open(button); menu.Children.Add(button);
         }
@@ -398,9 +405,15 @@ public sealed partial class MainWindow
             catalog ??= await Request<ResourceFormatInfo[]>(new("resource-catalog", null), lifetime.Token);
             if (ticket != navigationGeneration || isClosed) return null;
             return await Dialogs.Extraction(this, Text, DefaultOutputDirectory(source.Location, source.Physical),
-                selectedOnly, source.Selection?.Length ?? 0, catalog.Where(f => f.Type == "image" && f.CanWrite).ToArray());
+                selectedOnly, source.Selection?.Length ?? 0, catalog.Where(f => f.Type == "image" && f.CanWrite).ToArray(), Settings);
         });
         if(choice==null)return;
+        Settings.LastOverwritePolicy = (int)choice.Overwrite;
+        Settings.LastRecursiveExtraction = choice.Options.Recursive;
+        Settings.LastImageOutputFormat = choice.Options.ImageFormat ?? "";
+        Settings.LastAudioOutputFormat = choice.Options.AudioFormat ?? "";
+        Settings.LastVideoOutputFormat = choice.Options.VideoFormat ?? "";
+        SaveState();
         if(ticket!=navigationGeneration){status.Text=Text["ExtractionSourceChanged"];return;}
         string output=source.Physical || source.Tag=="media"?choice.Output:Path.Combine(choice.Output,
             Path.GetFileName(source.Location.Chain.LastOrDefault()??source.Location.RootPath)+".unpacked");
@@ -498,9 +511,11 @@ public sealed partial class MainWindow
             catalog??=await Request<ResourceFormatInfo[]>(new("resource-catalog",null));
             if(ticket!=navigationGeneration){status.Text=Text["ExtractionSourceChanged"];return (ConversionChoice)null;}
             bool offerScripts= selected.Any(e=>ScriptOutputFormats.ForInput(e.Name)!=null || ScriptOutputFormats.NeedsSignature(e.Name) || ScriptOutputFormats.HasRecompileInput(e.Name));
-            return await Dialogs.Conversion(this,Text,catalog.Where(f=>f.Type=="image"&&f.CanWrite).ToArray(),output,selected.Length,offerScripts);
+            return await Dialogs.Conversion(this,Text,catalog.Where(f=>f.Type=="image"&&f.CanWrite).ToArray(),output,selected.Length,offerScripts,Settings);
         });
         if(choice==null)return;
+        Settings.LastOverwritePolicy = (int)choice.Overwrite;
+        SaveState();
         if(ticket!=navigationGeneration){status.Text=Text["ExtractionSourceChanged"];return;}
         if(choice.ConvertScripts && choice.ScriptFormat!=null)
         {

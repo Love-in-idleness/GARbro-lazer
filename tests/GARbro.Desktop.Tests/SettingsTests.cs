@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Avalonia.Headless.XUnit;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using GARbro.Desktop;
 using Xunit;
@@ -63,7 +64,7 @@ public sealed class SettingsTests
         try
         {
             var menus=window.GetVisualDescendants().OfType<StackPanel>().Single(p=>p.Name=="IconMenus");Assert.Equal(6,menus.Children.Count);
-            Assert.All(menus.Children.OfType<Button>(), b=>{ Assert.IsType<PathIcon>(b.Content); Assert.NotNull(b.ContextMenu); });
+            Assert.All(menus.Children.OfType<Button>(), b=>{ Assert.NotEmpty(b.GetLogicalDescendants().OfType<PathIcon>()); Assert.NotNull(b.ContextMenu); });
             Assert.NotNull(window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b=>b.Command!=null&&b.Content is PathIcon));
         }
         finally{window.Close();}
@@ -79,8 +80,11 @@ public sealed class SettingsTests
             var tabs=dialog.GetVisualDescendants().OfType<TabControl>().First();
             var language=dialog.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="Language");language.SelectedItem=language.Items.OfType<UiChoice>().Single(c=>c.Value=="en-US");
             tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(t=>t.Name=="Appearance");
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(()=>{}, Avalonia.Threading.DispatcherPriority.Background);
             var theme=dialog.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="Theme");theme.SelectedItem=theme.Items.OfType<UiChoice>().Single(c=>c.Value=="dark");
-            tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(t=>t.Name=="Decoding");
+            tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(t=>t.Name=="General");
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(()=>{}, Avalonia.Threading.DispatcherPriority.Background);
+            Assert.DoesNotContain(tabs.Items.OfType<TabItem>(), t=>t.Name=="Decoding");
             Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<ComboBox>(), c=>c.Name=="Encoding");
             dialog.GetVisualDescendants().OfType<Button>().Single(b=>b.Content as string=="Save").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Assert.True(await result);Assert.Equal("936",settings.TextEncoding);Assert.Equal("dark",settings.Theme);Assert.Equal("en-US",settings.Language);

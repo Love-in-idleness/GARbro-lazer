@@ -111,8 +111,8 @@
   "Parameter.Version": "Format version",
   "Parameter.WebName": "Web encoding name",
   "Parameter.WindowsCodePage": "Windows code page",
-  "Process": "Process resources",
-  "Selection": "Selection and actions",
+  "Process": "Process",
+  "Selection": "Selection",
   "Color": "Seed color",
   "DynamicColors": "Use system dynamic colors",
   "AllFilesAccess": "Allow access to shared storage…",
@@ -722,5 +722,13 @@
   "Error.Unterminated Luca archive filename.": "Unterminated Luca archive filename.",
   "Error.Unterminated Luca script string.": "Unterminated Luca script string.",
   "Error.Invalid compressed script data.": "Invalid compressed script data.",
-  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "Select a Luca System game scheme. Supply --options or --scheme."
+  "Error.Select a Luca System game scheme. Supply --options or --scheme.": "Select a Luca System game scheme. Supply --options or --scheme.",
+  "SelectedCount": "{0} selected · {1}",
+  "Checkerboard": "Transparency grid",
+  "ActualSize": "1:1",
+  "ResourceLimits": "Decoding & resource limits",
+  "SelectFormatHint": "Select a format on the left to edit its options.",
+  "CopyDiagnostics": "Copy system info",
+  "Copied": "Copied",
+  "ClearSearch": "Clear search"
 }
