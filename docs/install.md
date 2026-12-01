@@ -1,88 +1,31 @@
 # Install GARbro 1.1.4
 
-Portable downloads, DEB and side-loaded MSIX require the external **.NET 11 Runtime**
-(not the Windows Desktop Runtime or SDK), matching the package architecture. Linux
-packages support Debian 13 and Ubuntu 24.04 on x64 and ARM64. Store submission
-packages carry their runtime; they are not ordinary side-loading downloads.
+Portable desktop archives, Debian/Ubuntu `.deb` packages and side-loaded Windows `.msix` packages require the external **.NET 11 Runtime** (the base .NET Runtime, not the Windows Desktop Runtime or SDK) matching your CPU architecture (`x64` or `arm64`).
 
-## Debian / Ubuntu
+**Microsoft Store** and **Flatpak** packages bundle their own .NET 11 runtime. Download `SHA256SUMS` from the same release to verify package integrity.
 
-Enable a .NET 11 package source for your distribution using Microsoft's official
-instructions (Ubuntu's distribution archive may also supply it). Then install:
+## Debian / Ubuntu (`.deb`)
+
+Supported on **Debian 13** and **Ubuntu 24.04** (`linux-x64` and `linux-arm64`). Enable a `.NET 11` package source for your distribution if it is not already available, then install:
 
 ```sh
 sudo apt install ./garbro-1.1.4-linux-x64.deb
 ```
 
-The examples use x64; replace `linux-x64` with `linux-arm64` for ARM64.
-APT installs the declared runtime and native dependencies. Launch GARbro from
-the application menu, `garbro-desktop`, or Open With in a file manager. Native
-Wayland is preferred; X11 is the fallback. The launcher does not open a terminal.
-Game-resource MIME types are registered without changing existing defaults.
-Choose GARbro in your file manager's Open With dialog to make it the default.
-Uninstall with `sudo apt remove garbro`. User settings stay in your user profile.
+Replace `linux-x64` with `linux-arm64` on ARM64. APT installs the declared runtime, `libsdl2-2.0-0` (>= 2.0.22) and `ffmpeg` dependencies.
 
-Linux audio uses the distribution SDL2 library (`libsdl2-2.0-0`, version 2.0.22
-or later). The tarball also uses this system dependency; it does not bundle SDL.
-Video preview also requires the system `ffmpeg` package (installed automatically by DEB). Windows and macOS packages include their native SDL library and FFmpeg tools.
+- Launch GARbro from your application menu, `garbro-desktop`, or your file manager's **Open With** menu (the launcher does not open a terminal).
+- Native Wayland is preferred, with automatic X11 fallback. See [linux-desktop.md](linux-desktop.md) for Wayland, IME and cursor diagnostics.
+- Game-resource MIME associations are registered without changing existing default applications.
+- Uninstall with `sudo apt remove garbro` (user settings remain in your profile).
 
-The Linux tarball can also be unpacked and run without installation. See
-[linux-desktop.md](linux-desktop.md) for native libraries and input-method diagnostics.
+## Other Linux distributions (`.tar.gz`)
 
-## Windows MSIX
+Unpack `garbro-1.1.4-linux-x64.tar.gz` (or `linux-arm64`), install the matching `.NET 11 Runtime`, system `libsdl2-2.0-0` (>= 2.0.22) and `ffmpeg`, then run `app/GARbro.Desktop` (GUI) or `app/garbro` (CLI). Portable tarballs do not register file associations.
 
-Install the x64 or ARM64 .NET 11 Runtime matching your chosen package first. Download the MSIX and **matching public
-`.cer` certificate** from the same release and verify `SHA256SUMS`.
-The MSIX uses a self-signed preview certificate. Review its subject
-`CN=GARbro-no-wpf-Test` and fingerprint before trusting it. In an administrator
-PowerShell, explicitly trust the downloaded public certificate:
+## Flatpak (`.flatpak`)
 
-```powershell
-Import-Certificate -FilePath .\garbro-1.1.4-win-x64.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-Add-AppxPackage .\garbro-1.1.4-win-x64.msix
-```
-
-For ARM64, replace `win-x64` with `win-arm64` in both commands.
-Trust the new matching certificate again for every release, then install the new
-MSIX over the old version. The fixed package identity preserves upgrade order.
-The signing private key is discarded by CI and is never distributed. Remove the
-app in Windows Settings; remove the test certificate from Trusted People when
-you no longer need it. Windows 10 2004 or later is required by the manifest;
-CI tests installation and activation on its Windows runner, not every Windows edition.
-
-Open With offers GARbro for supported archives, including XFL, ZIP, DAT and BIN,
-and game-resource extensions. Installation preserves the current default
-application. Common media and executable types are not registered.
-
-The ZIP is an alternative that needs no certificate trust. Unpack all files and
-run `app\GARbro.Desktop.exe`; the CLI is `app\garbro.exe`.
-
-## macOS
-
-macOS 14 or later is supported on Intel (`osx-x64`) and Apple silicon (`osx-arm64`).
-Install the matching .NET 11 Runtime, open the DMG and copy its whole GARbro folder
-to `/Applications` or `~/Applications`. Open `GARbro.app`; the command-line tool
-is `GARbro.app/Contents/Resources/app/garbro` and shares the application's libraries.
-Tarballs are also available. Keep the accompanying files together.
-
-The app has an ad-hoc signature for local integrity; it is not Apple Developer ID
-signed or notarized. If macOS blocks the download, review it and use the specific
-app's Open Anyway action in System Settings → Privacy & Security. Do not disable
-Gatekeeper globally. The package registers game-specific Open With handlers without
-replacing your defaults. Click Play for audio/video; files never autoplay.
-
-## Settings and diagnostics
-
-Settings use an atomic, versioned JSON file in the user's application-data
-directory. Passwords and keys stay in the session. Help → Export logs creates a
-local ZIP with redacted paths and environment information; it is never uploaded
-automatically. The bundled manuals are available in English, Simplified Chinese,
-Russian and Japanese. The compatibility ledger lists format-specific limits.
-
-## Flatpak / Flathub
-
-Release downloads include `.flatpak` bundles for x64 and ARM64. Install the Flathub
-remote for their Freedesktop runtime, then install your downloaded bundle:
+Release downloads include `.flatpak` bundles for `x64` and `arm64` with `.NET 11.0.0` and LGPL FFmpeg included inside the sandbox. Add the Flathub remote for the Freedesktop runtime, then install:
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
@@ -90,9 +33,41 @@ flatpak install --user ./garbro-1.1.4-linux-x64.flatpak
 flatpak run io.github.love_in_idleness.GARbro-lazer
 ```
 
-These bundles include .NET and video tools. Flathub catalog publication is pending;
-see [submission instructions](flathub.md) for the exact immutable manifest bundle.
-The Microsoft Store submission package is also downloadable; Store publication
-requires Partner Center access. These are separate from the ready-to-install bundles.
+Flathub catalog publication is pending; see [flathub.md](flathub.md) for offline build and submission details.
 
-Flatpak 安装包支持 x64、ARM64，自带运行时及视频工具，可按上述命令直接安装。Flathub 上架仍在准备中，微软商店可通过 README 的入口安装。Android 开发已恢复，APK 安装与限制见四语言使用说明。
+## Windows
+
+### Microsoft Store (recommended)
+
+Install directly from the [Microsoft Store](https://apps.microsoft.com/detail/9NP39X1TRVNM). The Store package bundles `.NET 11.0.0`, SDL2 and FFmpeg, requires no external runtime and exposes the `garbro` CLI command. (`store.msixupload` on GitHub Releases is for Partner Center submission; ordinary users do not need to download it.)
+
+### Side-loaded MSIX (`.msix` + `.cer`)
+
+Requires Windows 10 2004+ and the matching `x64` or `arm64` **.NET 11 Runtime**. Download both the `.msix` and its matching `.cer` certificate from the same release. The package is signed with a disposable per-release self-signed certificate (`CN=GARbro-no-wpf-Test`; private key discarded by CI). In an administrator PowerShell, trust the certificate and install:
+
+```powershell
+Import-Certificate -FilePath .\garbro-1.1.4-win-x64.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage .\garbro-1.1.4-win-x64.msix
+```
+
+Replace `win-x64` with `win-arm64` on ARM64. Trust the new release's certificate before upgrading. Remove the app from Windows Settings and remove the test certificate from `TrustedPeople` when no longer needed. Side-loaded MSIX uses a separate package identity from the Microsoft Store app and can coexist with it.
+
+### Portable ZIP (`.zip`)
+
+Needs no certificate trust (requires the matching `.NET 11 Runtime`). Unpack all files together and run `app\GARbro.Desktop.exe` (GUI) or `app\garbro.exe` (CLI). Portable ZIPs include SDL2 and FFmpeg and do not register file associations.
+
+## macOS (`.dmg` / `.tar.gz`)
+
+Supports **macOS 14+** on Apple silicon (`osx-arm64`) and Intel (`osx-x64`). Install the matching **.NET 11 Runtime**, open the DMG and copy the entire `GARbro` folder to `/Applications` or `~/Applications`.
+
+- Launch `GARbro.app`; the CLI is `GARbro.app/Contents/Resources/app/garbro` (sharing the same libraries, SDL2 and FFmpeg).
+- Packages use an ad-hoc local signature (not Apple Developer ID notarized). If Gatekeeper blocks launch, review the app and use **System Settings → Privacy & Security → Open Anyway** for GARbro rather than disabling Gatekeeper globally.
+- Open With registrations preserve your existing default apps.
+
+## Android 12+ development preview (`.apk`)
+
+Choose `android-arm64-preview.apk` for most phones and tablets, or `android-x64-preview.apk` for x86 emulators. Install via Android's package installer and grant resource/output access through the system file picker. Development APKs use temporary CI signing keys and cannot upgrade in-place over an APK signed with a different key. See the user manuals (`manual.*.md`) for Android feature scope (built-in script codecs work; FFmpeg media conversion is unavailable).
+
+## Settings and diagnostics
+
+Preferences are stored in an atomic, versioned JSON file in your per-user application-data folder; decoding passwords and keys remain in memory for the current session only. **Help → Export logs** generates a local redacted diagnostic ZIP (never uploaded automatically). Offline manuals and troubleshooting guides are embedded in English, Simplified Chinese, Russian and Japanese.

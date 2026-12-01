@@ -1,82 +1,59 @@
 # Linux desktop
 
-Audio playback uses the system SDL2 library (`libsdl2-2.0-0 >= 2.0.22` on
-Debian/Ubuntu). The DEB declares this dependency. Linux tarballs do not bundle
-SDL; install it through the distribution package manager.
+## Audio and video dependencies
 
-GARbro prefers the native Wayland backend. If it cannot connect to a usable
-Wayland compositor, it falls back to X11. `GARBRO_LINUX_BACKEND=wayland` requires
-native Wayland and reports initialization failure; `GARBRO_LINUX_BACKEND=x11`
-selects X11 explicitly. The default is `auto`. The Wayland app ID is
-`org.garbro.GARbro`.
+- **Audio**: Linux uses the distribution SDL2 library (`libsdl2-2.0-0 >= 2.0.22` on Debian/Ubuntu). DEB packages declare this dependency; portable tarballs do not bundle SDL2.
+- **Video**: Preview and conversion use the system `ffmpeg` / `ffprobe` binaries (declared by DEB; bundled inside Flatpak from pinned LGPL FFmpeg 8.0.3 sources).
 
-The Avalonia 12.1.4 Wayland backend binds `zwp_text_input_v3` when the compositor
-advertises it. GARbro's editable fields support preedit, committed text,
-surrounding text, selection and caret geometry. Input-method setup belongs to the
-desktop compositor/IME. No XIM environment-variable workaround is required for
-native text-input-v3.
+## Wayland and X11 backend selection
 
-Avalonia 12.1.4 enables the text-input session before its initial surrounding
-text is populated. On wlroots this omits the surrounding-text capability from
-the enabled session. GARbro forwards the standard text client through a small
-adapter and requests a reset after focus initialization, using public Avalonia
-APIs. This re-enables the cached state. The behavior is covered by a real protocol
-test, not by directly assigning text to simulate input.
+GARbro prefers native Wayland (`app_id`: `org.garbro.GARbro`) and falls back automatically to X11 if no usable Wayland compositor is available.
 
-The integration test uses an owned headless Sway compositor with XWayland
-disabled. It checks preedit without premature insertion, Chinese commit,
-UTF-8 byte offsets and deletion, then Japanese commit into a second field after
-focus transfer. Native window rendering and extraction also run in this session.
-The local reference is Sway 1.10.1 / wlroots 0.18.2; CI retains the protocol trace
-and screenshot. Native portal file-picker dialogs and every desktop IME are not
-covered by that test.
+- `GARBRO_LINUX_BACKEND=auto` (default): native Wayland first, X11 fallback.
+- `GARBRO_LINUX_BACKEND=wayland`: require native Wayland and report initialization errors.
+- `GARBRO_LINUX_BACKEND=x11`: force X11 (useful for display/compositor troubleshooting).
 
-Linux needs the .NET 11 runtime, Wayland client/EGL/GLES, xkbcommon and fontconfig
-libraries. On Debian/Ubuntu, the native Wayland dependencies include
-`libwayland-client0 libwayland-cursor0 libwayland-egl1 libegl1 libgles2 libxkbcommon0 libfontconfig1`.
-X11 libraries are also needed for the fallback. A compositor-appropriate
-`xdg-desktop-portal` backend supplies file-picker integration.
+Native Wayland requires a compositor advertising `xdg_wm_base` version 3 or newer. Older compositors (such as the older Sway package in Ubuntu 24.04) fall back automatically to X11; Ubuntu 24.04 GNOME supports native Wayland directly.
 
-For the regression test, install `sway libwayland-dev libxkbcommon-dev libgles2`
-and a C compiler, build the solution, then run:
+Required native libraries on Debian/Ubuntu (in addition to `.NET 11 Runtime`, `libsdl2-2.0-0` and `ffmpeg`):
+
+```text
+libwayland-client0 libwayland-cursor0 libwayland-egl1 libegl1 libgles2 libxkbcommon0 libfontconfig1
+```
+
+X11 libraries are needed for the X11 fallback, and a compositor-appropriate `xdg-desktop-portal` backend supplies system file-picker dialogs.
+
+## Input methods (`zwp_text_input_v3`)
+
+Avalonia 12.1.4 binds `zwp_text_input_v3` when advertised by the compositor. GARbro's editable fields support preedit, commit, surrounding text, selection and caret geometry without XIM environment-variable workarounds.
+
+Because Avalonia 12.1.4 enables the text-input session before initial surrounding text is populated — causing wlroots compositors to omit surrounding-text capability — GARbro uses a small public-API client-reset adapter after focus initialization to re-enable cached state.
+
+## System cursors (`wp_cursor_shape_v1`)
+
+GARbro ships a narrowly scoped `Avalonia.Wayland 12.1.4-garbro.1` compatibility package ([tools/patches/avalonia-wayland/README.md](../tools/patches/avalonia-wayland/README.md)) that uses `wp_cursor_shape_v1` when available.
+
+- On KDE 6 (KWin) and other compositors supporting `wp_cursor_shape_v1`, the compositor supplies the user's cursor theme, size, scaling and animations, including live changes while GARbro is running.
+- On older compositors without `wp_cursor_shape_v1`, `libwayland-cursor` loads themes lazily according to `XCURSOR_THEME` and `XCURSOR_SIZE`.
+
+## Reproducible Linux regression tests
+
+### Wayland text-input-v3 (headless Sway)
+
+Install `sway libwayland-dev libxkbcommon-dev libgles2` and a C compiler, build the solution, then run:
 
 ```sh
 python3 tools/smoke-wayland.py
 ```
 
-The test creates its own runtime directory and seat; it does not send input to
-the user's active desktop. Protocol XML notices are retained under
-`tests/wayland/protocols`; NWayland's MIT notice is in `docs/licenses`.
+The test starts an isolated headless Sway compositor with XWayland disabled, never touches the user's active desktop, and verifies preedit, Chinese commit, UTF-8 surrounding-text deletion, focus transfer to a second input with Japanese commit, window rendering and archive extraction. Protocol XML notices live under `tests/wayland/protocols`.
 
-Native Wayland requires a compositor advertising xdg_wm_base version 3 or newer.
-Older compositors, including Ubuntu 24.04's Sway package, use the X11 fallback.
-Ubuntu 24.04 GNOME is supported; CI uses a newer headless Sway and separately tests
-the DEB on Ubuntu 24.04 and Debian 13 for both CPU architectures.
+### KDE 6 compositor cursors (nested KWin)
 
-原生 Wayland 需要合成器提供 xdg_wm_base 第 3 版或更高版本。Ubuntu 24.04 自带的旧 Sway 等环境会回退到 X11；Ubuntu 24.04 的 GNOME 不受此限制。CI 使用较新的无头 Sway 测试输入法，并另行在 Ubuntu 24.04、Debian 13 上安装测试双架构 DEB。
-
-Standard cursors use the compositor's `wp_cursor_shape_v1` protocol when it is
-available. On KDE 6, KWin supplies the user's cursor theme, size and animation,
-including changes made while GARbro is running. GARbro installs no cursor theme
-and has no custom cursor factory. On older compositors, libwayland-cursor reads
-`XCURSOR_THEME` / `XCURSOR_SIZE` and its system default theme. Windows, X11 and
-macOS continue using their existing platform backends.
-
-在 KDE 6 原生 Wayland 下，光标外观、大小与动画由 KWin 按系统设置提供，运行中修改也会跟随。
-GARbro 不安装或绘制自己的光标。缺少新协议的旧合成器使用系统 libwayland-cursor，遵循
-`XCURSOR_THEME`、`XCURSOR_SIZE`；Windows、X11 和 macOS 保留原有系统后端。
-
-For a reproducible KDE regression, install `kwin-wayland kwin-common
-breeze-cursor-theme plasma-wayland-protocols python3-dbus libwayland-dev gcc
-xvfb`, then build the native smoke project and run:
+Install `kwin-wayland kwin-common breeze-cursor-theme plasma-wayland-protocols python3-dbus libwayland-dev gcc xvfb`, build `tests/GARbro.Desktop.NativeSmoke`, then run:
 
 ```sh
 dbus-run-session -- /usr/bin/python3 tools/smoke-kde-cursors.py --output artifacts/kde-cursors
 ```
 
-This launches a private nested KWin session. Permission-check overrides apply
-only to that disposable compositor, for test input and screenshots. It never
-injects input into the user's desktop. The test checks protocol messages,
-actual caption hover/pressed screenshots, live system theme/size changes and
-popup/dialog pointer enters. A compositor without cursor-shape can be checked
-with `--expect-fallback --cursor-size 24` and `--cursor-size 48` in separate runs.
+This launches a disposable nested KWin session and checks `wp_cursor_shape_v1` protocol messages, caption hover/pressed screenshots, live cursor theme/size updates and popup/dialog pointer events. Test the fallback path separately with `--expect-fallback --cursor-size 24` and `--cursor-size 48`.

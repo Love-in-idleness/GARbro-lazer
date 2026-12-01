@@ -1,32 +1,20 @@
 # Portable scheme data
 
-`Formats.json.gz` bundles all 77 scheme groups consumed by the migrated providers,
-plus the legacy game-name map. It is generated from this repository's existing
-`ArcFormats/Resources/Formats.dat`; no local user game files or credentials are included.
-The original data and license remain intact.
+`Formats.json.gz` bundles all **78** scheme groups consumed by the portable providers (`0` unported), plus the legacy game-name map, at database **version 151** (portable schema **2**). This includes the migrated game schemes from `ArcFormats/Resources/Formats.dat` as well as the 11 `LUCA-SCRIPT` profiles (`SchemeTool/Data/SOURCE.md`). No local user game files or credentials are included; original data and licenses remain intact.
 
-The source is the schema-2 Windows export at commit
-`a181a9760ca42734a034e7e88fc8f85cf13cbf34`, workflow run
-[40984047492](https://github.com/Love-in-idleness/GARbro-lazer/actions/runs/40984047492),
-artifact `legacy-runtime-catalog` (ID `12946361447`). `schemes.json` records the
-source-export SHA-256, bundled JSON SHA-256 and exact applied/excluded tag sets.
-The export includes private serialized fields; computed password setters are never
-used to reconstruct hashed DXA keys.
+`schemes.json` records the database version, portable schema version, source SHA-256, bundled JSON SHA-256 and exact applied/excluded tag sets. The schema-2 export preserves inherited private serialized fields and avoids computed password setters.
 
-Reproduce from the artifact's `Formats.json` after building the portable solution:
+## Reproducing the bundled files
+
+After building the modern solution (`.NET 11`), validate and regenerate `Formats.json.gz` + `schemes.json` from a SchemeTool `Formats.json` export:
 
 ```sh
 dotnet modern/GARbro.Cli/bin/Release/net11.0/garbro.dll schemes /path/to/Formats.json --json > import-report.json
 python3 tools/prepare-schemes.py /path/to/Formats.json --report import-report.json
 ```
 
-The helper requires schema 2, no import failures, matching source/report versions,
-and complete accounting of source tags before replacing either bundled file.
-The source data version is 148. One historical stored group, `DAT/AI5WIN`, is
-excluded because its current provider infers its index keys and has no consumed
-scheme property. Its provider is compiled and registered; this is an obsolete
-scheme-data entry, not an omitted decoder. The original binary database retains it.
+`tools/prepare-schemes.py` enforces schema 2, zero import failures, matching versions and complete tag accounting before updating either file. One historical stored group (`DAT/AI5WIN`) is excluded because its current provider infers index keys without a consumed scheme property (the provider itself remains compiled and registered).
 
-The modern reader uses a provider type allowlist and never enables BinaryFormatter.
-Importing a scheme establishes data compatibility, not verified decryption for
-every game represented in the database. Real-game encrypted fixtures remain necessary.
+## Runtime safety
+
+The modern reader resolves scheme classes against a fixed provider allowlist and never enables `BinaryFormatter`. Importing a scheme database confirms data compatibility, not verified decryption for every game listed in the database. Users can also load a local SchemeTool `.json` / `.json.gz` export via **Help → Check for updates → Import local scheme database…** or `garbro schemes <file>`.

@@ -1,110 +1,40 @@
 # Compatibility
 
-The migration baseline is commit `698ccc57` (local tag `migration-baseline-2026-10-30`).
-`compatibility/baseline-source.json` records 1,251 actual export declarations,
-including four DEBUG-only providers. The observed Release catalog contains 1,247
-exports and is frozen in `compatibility/baseline-runtime.json`. Every difference
-is accounted for; commented-out declarations are excluded. Assemblies are part
-of provider identity because the original catalog reuses one full class name.
-`compatibility/portable-status.json` applies an explicit unported/not-tested
-default to all baseline providers and overrides only compiled/tested variants.
+This document distinguishes between **registered formats** (compiled and discovered via MEF) and **verified formats** (exercised by redistributable synthetic fixtures or pinned public corpora). Compilation and discovery alone never constitute proof that every game variant or encryption scheme works.
 
-The portable runtime currently discovers all 1,247 Release exports. Generated fixtures verify
-raw extraction for XFL, LWG, SAR, NSA, PFS (pf6/pf8), XP3 (raw/zlib), RPA-3, NPA,
-YPF 0x100, PACK/QLIE v2, ZIP (stored/deflate), Majiro v1/v2/v3, DL1 (raw/LZSS),
-PAK/ALPHA, PAK/ASURA (raw/LZSS), HZC/MULTI (two zlib-compressed frames),
-DAT/GX4LIB, BYTES/UNITY, RGSSAD v1/v3, DAT/IRIS and CAB (stored/MSZIP).
-LIM BGR565 pixels, WAV/AIFF PCM retention, managed MP3/Vorbis/Opus conversion, and basic PNG/BMP/TIFF round trips
-are tested. These tests cover only the listed variants; they do not establish
-compatibility with all games or all encryption schemes.
+## Catalog baseline and current totals
 
-The four DEBUG-only declarations are outside the Release migration target.
-Other variants of a compiled format remain unverified. `Legacy` now builds and registers all 300 Release exports. Most of its providers
-remain untested; the named synthetic archive fixtures and MBP/CBF BGR555 images cover
-only their listed variants. `Experimental` builds all 13 Release exports.
-IGS uses the open-source SQLite3 Multiple Ciphers backend with historical RC4
-compatibility, replacing the SEE-dependent System.Data.SQLite backend in modern
-projects. Native assets include macOS arm64.
-Portable scheme import/export is implemented and synthetic polymorphic schemes
-round-trip. The source-version-148 database imports for all 77 consumed scheme groups,
-including more than 500 XP3 definitions; that data is bundled in a deterministic
-compressed JSON file. Import success does not verify all game-specific decryption.
-Bundled file-name lists are retained. User-supplied auxiliary game files, remaining
-native backends and actual-game baseline comparisons retain the documented compatibility limits.
-The first stable desktop release does not claim that every registered game variant is verified.
+- **Legacy baseline**: commit `698ccc57` (`docs/compatibility/baseline-source.json` records `1,251` source export declarations, including `4` DEBUG-only providers; `docs/compatibility/baseline-runtime.json` freezes the `1,247` Release exports).
+- **Portable runtime (`modern`, .NET 11)**: discovers **1,248** exports (`685` archive, `461` image, `91` audio, `9` script, `2` untyped) across `ArcFormats.Portable` (`927`), `ArcLegacy.Portable` (`300`), `ArcExtra.Portable` (`13`) and `GARbro.Core` (`8`), including **22** archive writers.
+- **Per-provider ledger**: `docs/compatibility/portable-status.json` tracks every baseline provider explicitly; the four DEBUG-only legacy declarations remain outside the Release target.
+- **Bundled scheme database**: `modern/GameData/Formats.json.gz` (metadata in `modern/GameData/schemes.json`) bundles portable schema `2`, database version **`151`**, covering all **`78`** consumed scheme groups (`0` unported), including >500 XP3 definitions and 11 `LUCA-SCRIPT` profiles. See [modern/GameData/README.md](../modern/GameData/README.md).
 
-XP3 requests encryption options even for archives with clear encryption flags,
-matching the old decoder's behavior. Use `--scheme none` explicitly for unencrypted
-XP3 fixtures. A missing key is reported; it is never silently guessed as no encryption.
+## Verified synthetic coverage
 
-The CI matrix builds and tests Linux x64/ARM64, Windows x64/ARM64 and macOS Intel/Apple silicon, including
-archive, image, audio, safety and headless GUI checks. Preview archives are unpacked
-and their published CLI, codecs and bundled scheme data are exercised separately. All 31 shared positive archive fixtures also
-are checked against the historical Windows decoders in CI, alongside MBP/CBF, AGF and BBM pixels and metadata. Headless GUI tests do not replace native
-file-picker and audio-playback testing on actual desktops. Native window tests
-also exercise open/list/extract on each platform; Linux has a separate headless
-Wayland compositor and real text-input-v3 protocol test.
+Generated redistributable fixtures (`tests/fixtures/generated` and `tests/fixtures/scripts-native`) verify:
 
-The registered catalog count measures compilation and discovery, not successful
-extraction. WMA decoding requires Windows Media Foundation. DAT/SIDEB uses
-256-bit-block Rijndael through the managed Bouncy Castle backend with CBC and
-zero padding; a shared synthetic archive verifies UTF-8 names and zlib extraction.
-PE32 and PE32+ resource enumeration, numeric/Unicode identifiers, empty data and
-fixed file/product versions use bounded managed mappings. Their fixtures have
-portable tests and a Windows API comparison step; multilingual resource selection
-and other game-specific executable variants remain unverified.
+- **Archives (raw extraction, path/size/SHA-256)**: XFL, LWG, SAR, NSA, PFS (`pf6`/`pf8`), XP3 (`raw`/`zlib`), RPA-3, NPA, YPF `0x100`, PACK/QLIE v2, ZIP (`stored`/`deflate`), Majiro v1/v2/v3, DL1 (`raw`/`LZSS`), PAK/ALPHA, PAK/ASURA (`raw`/`LZSS`), HZC/MULTI (zlib frames), DAT/GX4LIB, BYTES/UNITY, UnityFS v6 (including LZMA index decompression and embedded `strings.dat`), RGSSAD v1/v3, DAT/IRIS, DAT/SIDEB (256-bit-block Rijndael CBC via BouncyCastle), DAT/IGS (plain and RC4 SQLite + AES-CBC), Hibiki (`hibiki_works.json`), CAB (`stored`/`MSZIP`) and all **22** archive writers (round-tripped and checked against legacy Windows readers).
+- **Images**: PNG, BMP, JPEG, TIFF, lossless WebP, LIM (BGR565), MBP/CBF (BGR555), AGF, BBM, PMS, DPNG, CWP, IPT, ATX, NekoNyan WebP strips, NekoSDK ALP+BMP, Gray16 quantization table (all 65,536 values matched against WPF), packed/indexed/alpha pixel vectors and PNG `oFFs` offsets.
+- **Audio & video**: WAV/AIFF PCM retention, managed MP3/Vorbis/Opus decoding, manual SDL2 playback state checks (`SDL_AUDIODRIVER=dummy`), synthetic MPEG-2/MP2 and silent MPEG-4 video metadata/poster/playback via isolated FFmpeg processes (`960×540` @ `30 fps`, `2 GiB` GUI preview cap).
+- **Native scripts**: GSC ↔ TSC, BGI/BPD ↔ BSD/BPD, Artemis ASB ↔ JSON, NScripter/Utage DSM ↔ TXT, RGSS ↔ `.rgss.json` / `.rb`, Luca `SCRIPT.PAK` ↔ `.luca.json`, Ren'Py `.rpyc`/`.rpymc` → `.rpy`/`.rpym`, and TJS2100 → `.tjs` via Furikiri Core. See [native-scripts.md](native-scripts.md).
+- **Public corpus**: `tools/check-public-corpus.py` verifies CLI ZIP extraction of all 3,222 files (356,359,448 uncompressed bytes) from the pinned Ren'Py 8.5.3 SDK ZIP against Python's `zipfile`.
 
-Portable scheme schema 2 retains inherited private fields and avoids computed
-password setters. Bundled group identities and data digests are checked after
-packaging; see `modern/GameData/README.md` for export provenance.
+## Known format and platform behaviors
 
-Owned mutable canvases support tile placement, cropping and premultiplied source-over
-composition. PMS, DPNG, CWP and HZC fixtures cover known pixels, offsets and
-historical opaque CWP output. MAGES fractional target coordinates require a
-resampling backend and are rejected explicitly. NekoNyan WebP strips use the
-portable raster backend; their FFmpeg-generated lossless fixture is checked
-against known pixels without relying on the original Windows-only codec.
+- **XP3**: requests encryption options even when archive encryption flags are clear, matching upstream GARbro. Pass `--scheme none` for unencrypted XP3 archives; missing keys are never silently guessed.
+- **WMA audio**: requires Windows Media Foundation and is unavailable on Linux, macOS and Android.
+- **CAB archives**: managed decoding supports `stored` and `MSZIP` folders (including 32 KiB dictionary history, checksums and reserve areas). `Quantum`, `LZX`, split folders and multi-cabinet sets explicitly report unsupported.
+- **IGS (SQLite)**: uses open-source SQLite3 Multiple Ciphers (`SQLite3MC`) in historical RC4 compatibility mode instead of SEE-dependent `System.Data.SQLite`, with read-only connections and bounded query work. Mixed plaintext-page-1 databases and unverified game indexes remain outside fixture coverage.
+- **NRBF companion indexes (GX4Lib / Unity)**: parsed safely with `System.Formats.Nrbf` without enabling `BinaryFormatter` or instantiating CLR types.
+- **PE resources**: PE32/PE32+ resource enumeration and fixed version info use bounded managed mappings.
+- **ShiinaRio WARC**: `SYSTEMTIME(FILETIME)` uses a managed Gregorian 400-year-cycle implementation matching Win32 `FileTimeToSystemTime` across `[0, 30827-12-31]` without `kernel32.dll`.
+- **Tanaka ARCG**: Windows volume-serial lookup (`GetVolumeInformation`) is guarded to Windows only; non-Windows systems fall back to known keys and cleanly return `null` when unavailable.
+- **Hibiki**: reads an externally supplied `GameData/hibiki_works.json` with a fixed JSON schema (`{"KnownSchemes":{"Game title":{"ContentKey":"base64..."}}}`); legacy `hibiki_works.dat` is not bundled or deserialized.
+- **MAGES composite images**: fractional target coordinates require a resampling backend and are explicitly rejected.
+- **Intel macOS (`osx-x64`)**: pinned to `Magick.NET-Q8-AnyCPU 14.17.2` (the last release shipping Intel macOS native binaries); all other desktop targets use `15.0.0`.
+- **Android 12+ preview**: shares `GARbro.UI` and all managed decoders/script codecs, using SkiaSharp/Pngcs/LibTiff for raster images and Android's system player for media preview. FFmpeg-based video/audio conversion is unavailable on Android.
 
-GX4Lib and Unity companion indexes are read as constrained NRBF records using
-System.Formats.Nrbf. Serialized CLR types are never loaded or instantiated.
-Synthetic indexes cover generic headers, UTF-8 names, an unused list-array slot,
-empty entries and raw extraction. Input size, array counts and entry placements
-are bounded; wrong types and excessive array counts are rejected.
+## CI verification scope
 
-IPT and JSON-based ATX composites have shared known-pixel fixtures. IPT retains
-the inherited unsigned-number text grammar; its internal canvas also bounds
-negative tile placement. ATX retains the original first-block-only behavior and
-does not decode protobuf atlases. RPG Maker image/audio tests switch between two
-synthetic game roots with different keys and compare image pixels/Vorbis samples.
-WebP and Opus have independently encoded fixtures checked in the portable runtime;
-these audio/image fixtures are not compared with the historical native backends.
-
-CAB uses managed bounded block decoding for stored and MSZIP folders, including
-the preceding 32 KiB dictionary, checksums and reserve areas. Quantum/LZX folders,
-split data and multi-cabinet sets report unsupported. The three-block synthetic
-MSZIP fixture requires dictionary history; corrupted checksums are rejected.
-Nested UTF-8 CAB names have a portable-only case because the historical wrapper
-returns only each file's basename; the shared cases use flat ASCII names.
-
-Hibiki loads a separately supplied `GameData/hibiki_works.json` with a fixed JSON
-model and no CLR type metadata. The old `hibiki_works.dat` auxiliary file is not
-included in the repository and is not deserialized by the portable runtime.
-For example, `{"KnownSchemes":{"Game title":{"ContentKey":"base64 key bytes"}}}`
-defines one game; optional `ArcMap` tables use `Name`, `Offset`, `Size` records.
-When several game schemes exist, select one with
-`--options '{"Scheme":"Game title"}'`. No game keys are supplied by the synthetic
-fixture. Its portable test verifies encrypted prefixes, clear tails, empty entries
-and rejection of entries outside the archive.
-
-IGS synthetic cases cover plain and RC4 SQLite indexes with 1,024/4,096/65,536-byte
-pages, both built-in passwords, compact and full-sized AES-CBC prefixes, empty
-entries, clear tails and long UTF-8 names used to derive resource keys. Queries
-use read-only connections, bounded values/counts/VM work and fixed parameters.
-Invalid placements, invalid PKCS7 padding and active journals are rejected.
-Mixed plaintext-page-1 databases and actual-game indexes remain unverified.
-The historical SEE-dependent provider is not used as a fixture oracle; Python's
-SQLite/RC4 and OpenSSL independently generate these fixtures.
-
-Video preview uses separate FFmpeg processes. Synthetic MPEG-2/MP2 and silent MPEG-4 clips verify metadata, poster decoding and playback/pause/seek/stop. The GUI bounds frames to 960×540 at 30 fps and inputs to 2 GiB. Codec availability beyond those samples is not a per-game verification claim.
-
-Intel macOS uses Magick.NET 14.17.2, the latest release with an Intel native asset; 15.0.0 no longer ships that asset. Other desktop targets retain 15.0.0. The same image/codec fixture suite runs on both macOS architectures.
+- Pull-request CI runs focused regressions once on Linux (`.NET 11`, `SDL_AUDIODRIVER=dummy`, CLI smoke, localization and Python tool tests).
+- Packaging builds cover Linux `x64`/`arm64`, Windows `x64`/`arm64`, macOS `x64`/`arm64`, Flatpak `x86_64`/`aarch64`, Microsoft Store (`x64`+`arm64`) and Android `arm64`/`x64`. macOS CI builds packages only (no macOS tests); real-device file-picker, real audio output and post-release manual checks remain outside headless CI.

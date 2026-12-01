@@ -1,45 +1,27 @@
-# Desktop command migration ledger
+# Desktop and shared UI command ledger
 
-Baseline: `GUI/MainWindow.xaml`, `GUI/MainWindow.xaml.cs`, `GUI/GarExtract.cs`,
-`GUI/GarCreate.cs`, `GUI/GarConvert.cs`, Preferences and About windows. Only
-commands with an implementation count; the historical Rename stub is excluded.
-The shared `DeskCommand` supplies menu, toolbar, context-menu and keyboard actions.
+Baseline: legacy WPF `GUI/MainWindow.xaml(.cs)`, `GarExtract.cs`, `GarCreate.cs`, `GarConvert.cs`, Preferences and About dialogs. Only implemented commands are counted (the historical empty Rename stub is excluded). The shared `DeskCommand` drives menus, toolbar, context menus and customizable shortcuts across desktop and Android (`GARbro.UI`).
 
-| Legacy command / feature | New entry / shortcut | Enable condition | Verification |
-|---|---|---|---|
-| File: Open | File → Open; toolbar; Ctrl+O; file/folder drop; startup arguments | Idle | DesktopTests, NativeSmoke, DEB activation |
-| Open physical folders / multiple roots | File → Open folder; folder tree | Idle | ResourceBrowserTests; directories remain lazy |
-| Pack selected / all | Toolbar, resource operations menu or context menu. F3 packs selected. | Physical directory, idle. Selected requires a selection. | ExtractionUiTests checks both scopes. ResourceBrowserTests checks all 22 declared writable archive providers. |
-| Convert multimedia | File / context → Convert; F6 | Listing open, idle; choose files | Existing image/audio conversion tests; per-file errors retained |
-| Recent files / exit | File → Recent / Exit; Ctrl+Q | Recent entries exist / always | SettingsTests; native startup/close |
-| Enter item, parent, next selection | Double click / Enter; Backspace / Ctrl+PageUp; Space | Listing open; text editing takes priority | Browser tests and native window smoke |
-| Back / forward | Toolbar; Alt+Left / Alt+Right | History exists, idle | ResourceLocation keeps physical root, archive chain and virtual directory |
-| Refresh | View / context / toolbar; F5 | Idle | DesktopTests |
-| Select all / mask / copy names | Context; Ctrl+A / numpad + / Ctrl+C | Idle; selection where needed | Shared commands; text-box editing is handled first |
-| Assign resource type | Context → Resource type | Listing open, idle | Preview dispatch accepts explicit type; assignment is session-local |
-| Explorer / delete | Context; Ctrl+E / Delete | Physical resource for deletion, confirmation; idle | GIO/Recycle Bin/Finder integration; archive entries cannot be deleted |
-| Extract all / selected | File / context / toolbar; F4 selected | Listing open, idle; selection for selected operation | Existing safety tests, GUI extraction smoke |
-| Directory batch / nested recursion | File → Recursive extraction; extraction dialog | Idle, output selected | ResourceBrowserTests covers unknown-extension child, quota sharing, parameter retry and retained archive copies |
-| Types / conversion / overwrite / image offset | Extraction dialog | Valid output, at least one type | Bounded atomic conversion; fail/skip/replace policy; source archive protected |
-| Name / type / size / original sorting | View → Sort; repeat choice reverses direction | Listing open | Directory-first display; original preserves source indices |
-| Image original / fit / fit window | View → Fit image / Fit window; Ctrl+H | Image available for window sizing | Pixel and native-window tests |
-| Toolbar / status visibility | View or Alt+Shift+T/S | Idle | Saved layout preferences |
-| Preferences / per-format settings | Gear; View → Settings; Ctrl+P | Idle | SettingsTests: persistence, corruption preservation, languages; format encoding overrides; secret settings remain in memory |
-| About | Help / ? → About | Idle | Full archive/image/audio/script catalog, extensions, read/write, fixture evidence and limits; MIT and dependency notices |
-| Troubleshooting / update check | Help / ? pages | Idle; update only on explicit click | Version ordering tests, checksum verification, bounded worker database validation and fallback |
-| New guide / feedback / license / diagnostics | Help / ? pages | Idle | Offline bilingual manuals, Issues chooser, redacted diagnostic ZIP; no automatic upload |
-| Audio preview | Preview: Play / Pause / Stop / seek / volume | Audio selected; Play starts decoding | WAV, MP3, Vorbis, Opus and AIFF decoder fixtures; SDL dummy-device playback state test |
-| Video preview and media wrapper handling | Preview: manual Play / Pause / Stop / seek / volume | Video selected | MediaWorkflowTests, VideoTests; isolated FFmpeg processes, bounded frames/cache, no repeated DAT/BOGUS navigation |
-| Optional archive/media output cleanup | Extraction/conversion checkboxes | Conversion/recursion enabled | Multi-level success, depth/output failure, skipped conversion, source preservation tests |
-| Text / scripts / hex preview | Preview; paging / copy / encoding / wrap | Ordinary resource selected | NScripter XOR decoding test, hex paging, Unicode BOM across pages and selectable code page |
+| Feature / command | Entry / default shortcut | Behavior & enable rules | Verification |
+| --- | --- | --- | --- |
+| Open file / folder / drag-drop | File → Open / Open folder; toolbar; `Ctrl+O`; drag-drop; CLI args | Multi-input opens separate tabs; re-opening focuses existing tab; single-instance forwarding | `DesktopTests`, `BrowserTabTests`, `NativeSmoke`, DEB/MSIX activation |
+| Open with specific format | File → Open with format…; context → Open with format… | Search archive/image readers by name, tag or extension; persists per tab; cancels stuck auto-detect if loading | `AdvancedResourceUiTests` |
+| Tabbed browsing | Tab bar; `Ctrl+T` / `Ctrl+W` / `Ctrl+Tab` / `Ctrl+Shift+Tab`; middle-click / context → Open in New Tab | Per-tab history, search, encoding, scroll & selection; concurrent tab switching during slow loads | `BrowserTabTests`, `UiResponsivenessAndStyleTests` |
+| Folder tree & nested VFS | Folder sidebar; double-click / `Enter`; `Backspace` / `Ctrl+PageUp`; `Alt+←` / `Alt+→` | Lazy physical & nested archive navigation; `OpenSelected` / `OpenInNewTab` remain usable during slow loads | `ResourceBrowserTests`, `BrowserTabTests` |
+| Search, sort & selection | Search box; View → Sort (Name / Type / Size / Original); `Ctrl+A`, Numpad `+`, `Ctrl+C` | Directory-first display; background filtering; text boxes keep editing priority | `DesktopTests`, `BrowsePlanning` tests |
+| Assign resource type | Context → Resource type | Session-local per-tab override for preview dispatch | `ResourceBrowserTests` |
+| Reveal / move to trash | Context → Show in file manager / Delete (`Ctrl+E` / `Delete`) | Physical files only; confirmation required; disabled inside Flatpak sandbox where host trash is unavailable | `DesktopTests` (native Trash/Finder/GIO require desktop acceptance) |
+| Extract selected / all / recursive | Process / context / toolbar; `F4` selected | Output conflict policy (`fail`/`skip`/`replace`), type filter, recursive child directories/archives, optional cleanup of output copies only (source preserved) | `ExtractionUiTests`, `ResourceBrowserTests` |
+| Pack selected / all | Toolbar / Process / context; `F3` selected | Supports all 22 declared archive writers + format parameters + optional image/audio/video/script conversion before packing | `ExtractionUiTests`, `PackingLayoutTests`, `ResourceBrowserTests` |
+| Batch convert (media & scripts) | File / context → Convert; `F6` | Image (`PNG`, `BMP`, `JPEG`, `TIFF`, lossless `WebP`, optional canvas offset adjustment), Audio (`AUTO`, `WAV`, `FLAC`, `M4A`, desktop `Ogg`/`Opus`/`AIFF`), Video (`MP4`, `MKV`), Script export & recompilation | `AdvancedResourceUiTests`, `MediaWorkflowTests`, `ScriptConversionLayoutTests` |
+| Image, text, script & HEX preview | Preview pane; `Ctrl+H` fit window | Fit/1:1 image zoom, paged text with per-file encoding & wrap, `Decompiled text` for scripts, 64 KiB paged `HEX` with `Jump to offset…` and copy | `DesktopTests`, `AdvancedResourceUiTests`, `UiResponsivenessAndStyleTests` |
+| Audio & video preview | Preview controls (manual Play / Pause / Stop / Seek / Volume) | Never autoplays; desktop uses SDL2 + isolated FFmpeg (`960×540` @ `30 fps` cap); Android uses system player; switching files/tabs stops & cleans cache | `SettingsTests` (`SDL_AUDIODRIVER=dummy`), `VideoTests`, `MediaWorkflowTests` |
+| Settings & shortcuts | Gear / View → Settings (`Ctrl+P`) | Language (`en-US`, `zh-CN`, `ru-RU`, `ja-JP`), light/dark/system theme, dynamic colors, default encoding, output folder, timeout/memory limits, per-format settings (with editable code-page validation), customizable shortcuts | `SettingsTests`, `LocalizationShortcutTests`, `UiResponsivenessAndStyleTests` |
+| Help, updates, local schemes & logs | Help / `?` menu | 4-language offline manual & troubleshooting, About catalog ledger, manual update check, offline SchemeTool `.json`/`.json.gz` import, redacted diagnostic log ZIP (never auto-uploaded) | `SettingsTests`, `LocalizationShortcutTests`, `HelpWindow` |
+| Cancel & toolbar/status toggles | `Esc`; `Alt+Shift+T` / `Alt+Shift+S` | Cancels active extraction/loading/preview and stops playback; explicit cancel during slow load prevents unwanted reload on tab return | `UiResponsivenessAndStyleTests`, `DesktopTests` |
 
-Format verification is limited to named synthetic fixtures and the pinned public
-SDK corpus. A registered reader, writer or scheme is not proof of compatibility
-with every game. See `compatibility/portable-status.json` and `testing.md`.
-Physical Trash, native file-manager drag/drop and real audio devices still need
-desktop acceptance on each supported desktop; CI uses disposable displays and
-SDL's dummy device. Native Wayland text-input-v3 has a separate regression probe.
+## Deliberate differences and platform notes
 
-Deliberately deferred: task thread count. Android remains paused. No placeholder commands
-are counted as migrated. Installation checks and remaining platform limitations
-are documented separately in install.md and release notes.
+- **Task thread count** is deliberately omitted: decoder operations are serialized inside supervised worker processes for safety with legacy global catalogs.
+- **Android 12+ preview** shares `GARbro.UI` (including responsive narrow layouts, tabs, browsing, extraction, packing and built-in script codecs) over a bound Android IPC service and SAF storage; FFmpeg-based media conversion is unavailable on Android.
+- Native Trash, OS file-picker portals, drag-drop from external file managers and physical audio devices remain outside headless CI and are validated manually on target desktops.
