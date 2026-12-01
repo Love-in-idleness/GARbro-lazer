@@ -81,7 +81,9 @@ public sealed class DesktopTests
         window.Show();
         try
         {
-            var options=window.GetLogicalDescendants().OfType<TextBox>().Single(c=>c.Name=="Options");
+            var advanced = window.GetLogicalDescendants().OfType<Button>().Single(c => c.Name == "AdvancedOptions");
+            var flyout = Assert.IsType<Flyout>(advanced.Flyout);
+            var options = Assert.IsAssignableFrom<Control>(flyout.Content).GetLogicalDescendants().OfType<TextBox>().Single(c => c.Name == "Options");
             options.Text="{invalid";
             await Assert.ThrowsAsync<GARbro.Application.WorkerOperationException>(()=>window.LoadArchiveAsync(
                 Path.Combine(AppContext.BaseDirectory,"Fixtures","standard.xfl")));

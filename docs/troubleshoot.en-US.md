@@ -3,7 +3,7 @@
 ## Opening resources and encoding
 Open the containing folder when a format needs sibling index or key files, or try **File → Open with format…** when automatic detection needs help. Select the matching game scheme in the decoder parameters; passwords and keys stay in memory for the current session only.
 
-If filenames or text look garbled, change the encoding under **Settings → Decoding** (changing UI language does not change decoding encoding); select **HEX** in the preview area to inspect raw bytes. Fixed encodings required by a format or cipher keep their specification.
+If filenames or text look garbled, change the encoding from **Advanced** in the top-right corner (changing UI language does not change decoding encoding); choose **Text** or **HEX (hexadecimal)** in **Preview mode** to inspect raw text or bytes. Fixed encodings required by a format or cipher keep their specification.
 
 Unrecognized files can still be inspected as raw data. GARbro does not identify or unpack executable wrappers, and some game-specific encryption variants remain unsupported. Verify the source files are intact and attach a diagnostic log when reporting a problem.
 

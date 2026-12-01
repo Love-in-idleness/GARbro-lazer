@@ -27,7 +27,7 @@ public sealed class SettingsWindow : AppWindow
         var decoding = new StackPanel { Spacing = 10, Margin = new Avalonia.Thickness(10) };
         ComboBox Choice(string key, string[] values, string selected)
         {
-            var panel = key == "Theme" ? appearance : key == "Encoding" ? decoding : general;
+            var panel = key == "Theme" ? appearance : general;
             panel.Children.Add(Dialogs.Label(text, key));
             var choices = values.Select(value => new UiChoice(value, value switch { "auto" => text["Auto"], "system" => text["System"], "light" => text["Light"], "dark" => text["Dark"], "en-US" => text["English"], "zh-CN" => text["Chinese"], "ru-RU" => text["Russian"], "ja-JP" => text["Japanese"], _ => value })).ToArray();
             var combo = new ComboBox { Name = key, ItemsSource = choices, SelectedItem = choices.FirstOrDefault(c => c.Value == selected) };
@@ -60,7 +60,6 @@ public sealed class SettingsWindow : AppWindow
             general.Children.Add(cache); general.Children.Add(new TextBlock { Text = text["CacheHint"], Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         }
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        var encoding = Choice("Encoding", new[] { "auto", "gbk", "shift_jis", "utf-8", "utf-16", "utf-16BE", "gb18030", "big5" }.Concat(Encoding.GetEncodings().Select(e => e.Name)).Distinct().ToArray(), working.TextEncoding); encoding.IsEditable = true;
         decoding.Children.Add(Dialogs.Label(text, "Time")); var time = new NumericUpDown { Minimum = 1, Maximum = 86400, Value = (decimal)working.TimeoutSeconds }; decoding.Children.Add(time);
         decoding.Children.Add(Dialogs.Label(text, "Memory")); var memory = new NumericUpDown { Minimum = 64, Maximum = 1048576, Value = working.MemoryMiB }; decoding.Children.Add(memory);
         general.Children.Add(Dialogs.Label(text, "DefaultOutput")); var output = Dialogs.PathBox(working.OutputDirectory); general.Children.Add(output);
@@ -156,8 +155,6 @@ public sealed class SettingsWindow : AppWindow
                 if (shortcuts.ValidationError is string conflict) { error.Text = conflict; return; }
                 working.SeedColor = color.Text; working.DynamicColors = dynamic.IsChecked == true;
                 working.Language = (language.SelectedItem as UiChoice)?.Value ?? "auto"; working.Theme = (theme.SelectedItem as UiChoice)?.Value ?? "system";
-                string code = encoding.Text ?? (encoding.SelectedItem as UiChoice)?.Value ?? "auto";
-                working.TextEncoding = code == text["Auto"] ? "auto" : code;
                 working.TimeoutSeconds = (double)(time.Value ?? 300); working.MemoryMiB = (long)(memory.Value ?? 1024);
                 working.OutputDirectory = Dialogs.PathValue(output)?.Trim() ?? ""; working.FitImage = fit.IsChecked == true; working.WrapText = wrap.IsChecked == true; working.Validate();
                 foreach (var property in typeof(AppSettings).GetProperties().Where(p => p.CanWrite)) property.SetValue(settings, property.GetValue(working));

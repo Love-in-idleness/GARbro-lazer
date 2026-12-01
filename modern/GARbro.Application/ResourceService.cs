@@ -224,6 +224,11 @@ public static partial class ResourceService
     {
         using var session = BrowserDecoderSession.Open(location, options);
         if (previewMode == "script") return PreviewScript(session, name, offset);
+        if (previewMode == "text")
+        {
+            using var input = session.OpenEntry(name);
+            return LightweightResources.ReadPage(input, name, offset, false, previewEncoding ?? context.TextEncoding, true);
+        }
         if (previewMode == "hex" || session.InputImageFormat == null && forcedType == null && ScriptOutputFormats.UsesBinaryPreview(name))
         {
             using var input = session.OpenEntry(name);

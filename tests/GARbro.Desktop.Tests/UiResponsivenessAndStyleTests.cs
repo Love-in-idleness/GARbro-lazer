@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -147,17 +149,19 @@ public sealed class UiResponsivenessAndStyleTests
         {
             await window.LoadArchiveAsync(root);
             var files = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "Files");
-            files.SelectedIndex = files.Items.OfType<BrowserEntry>().ToList().FindIndex(e => e.Name == "sample.png");
-            await Until(() => window.GetVisualDescendants().OfType<Image>().Any(i => i.Name == "PreviewImage" && i.Source != null));
+            files.SelectedIndex = files.Items.OfType<BrowserEntry>().ToList().FindIndex(e => e.Name == "notes.txt");
+            await Until(() => window.GetVisualDescendants().OfType<TextBox>().Any(t => t.IsReadOnly && t.IsVisible && t.Text?.Contains("Rounded UI verification") == true));
 
-            var expander = window.GetVisualDescendants().OfType<Expander>().Single();
-            expander.IsExpanded = true;
+            var advancedButton = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AdvancedOptions");
+            var flyout = Assert.IsType<Flyout>(advancedButton.Flyout);
             var progress = window.GetVisualDescendants().OfType<ProgressBar>().Single();
             var colHeader = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("columnHeader"));
+            var previewMode = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "PreviewEncoding");
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             await Task.Delay(60, TestContext.Current.CancellationToken);
 
-            Assert.True(expander.CornerRadius.TopLeft >= 12);
+            Assert.True(advancedButton.CornerRadius.TopLeft >= 16);
+            Assert.True(previewMode.CornerRadius.TopLeft >= 10);
             Assert.True(progress.CornerRadius.TopLeft >= 2);
             Assert.True(colHeader.CornerRadius.TopLeft >= 8);
             files.ContextMenu.Open(files);
@@ -168,7 +172,7 @@ public sealed class UiResponsivenessAndStyleTests
             files.ContextMenu.Close();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
 
-            var settingsDialog = new SettingsWindow(store.Load(), new DesktopText("zh-CN"), Array.Empty<ResourceFormatInfo>(), "General");
+            var settingsDialog = new SettingsWindow(store.Load(), new DesktopText("zh-CN"), Array.Empty<ResourceFormatInfo>(), "Decoding");
             var pending = settingsDialog.ShowDialog<bool>(window);
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             await Task.Delay(60, TestContext.Current.CancellationToken);
@@ -187,7 +191,17 @@ public sealed class UiResponsivenessAndStyleTests
                 using (var frame = host.CaptureRenderedFrame())
                     frame.Save(Path.Combine(snapshots, "main-desktop-light.png"), new PngBitmapEncoderOptions());
 
-                // Dark theme verification screenshot.
+                // Top-right Advanced flyout open screenshot.
+                flyout.ShowAt(advancedButton);
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                await Task.Delay(60, TestContext.Current.CancellationToken);
+                using (var aframe = host.CaptureRenderedFrame())
+                    aframe.Save(Path.Combine(snapshots, "main-advanced-open.png"), new PngBitmapEncoderOptions());
+                flyout.Hide();
+
+                // Dark theme verification screenshot with image preview.
+                files.SelectedIndex = files.Items.OfType<BrowserEntry>().ToList().FindIndex(e => e.Name == "sample.png");
+                await Until(() => window.GetVisualDescendants().OfType<Image>().Any(i => i.Name == "PreviewImage" && i.Source != null));
                 MaterialTheme.Apply(new AppSettings { Language = "zh-CN", Theme = "dark", DynamicColors = false });
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 await Task.Delay(60, TestContext.Current.CancellationToken);
@@ -196,7 +210,6 @@ public sealed class UiResponsivenessAndStyleTests
                 MaterialTheme.Apply(new AppSettings { Language = "zh-CN", Theme = "light", DynamicColors = false });
 
                 // Compact/mobile width screenshot.
-                expander.IsExpanded = false;
                 window.MinWidth = 360;
                 window.Width = 430;
                 await Until(() => window.Bounds.Width < 600);
@@ -251,6 +264,49 @@ public sealed class UiResponsivenessAndStyleTests
 
             var navButtons = window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("navigationItem")).ToArray();
             Assert.Single(navButtons, b => b.Classes.Contains("selected"));
+        }
+        finally
+        {
+            window.Close();
+            Directory.Delete(root, true);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PreviewModeOffersOnlyViewModesAndAdvancedFlyoutControlsTextEncoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        string root = Directory.CreateTempSubdirectory("garbro-preview-mode-").FullName;
+        // Include a NUL control byte so auto-detection defaults to hex, letting us verify forced Text mode + Shift_JIS decoding.
+        byte[] payload = [.. Encoding.GetEncoding(932).GetBytes("こんにちは世界"), 0x00, 0x01];
+        File.WriteAllBytes(Path.Combine(root, "dialogue.dat"), payload);
+        var store = new SettingsStore(Path.Combine(root, "settings.json"));
+        store.Save(new AppSettings { Language = "en-US", Theme = "light", DynamicColors = false });
+        var window = new MainWindow(store);
+        window.Show();
+        try
+        {
+            await window.LoadArchiveAsync(root);
+            var files = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "Files");
+            files.SelectedIndex = 0;
+            var previewBox = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.IsReadOnly);
+            await Until(() => previewBox.IsVisible && previewBox.Text?.Contains("00000000") == true);
+
+            var previewMode = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "PreviewEncoding");
+            var values = previewMode.Items.OfType<UiChoice>().Select(c => c.Value).ToArray();
+            Assert.Equal(["auto", "text", "hex"], values);
+
+            var advancedButton = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AdvancedOptions");
+            Assert.DoesNotContain("active", advancedButton.Classes);
+            var flyout = Assert.IsType<Flyout>(advancedButton.Flyout);
+            var encoding = Assert.IsAssignableFrom<Control>(flyout.Content).GetLogicalDescendants().OfType<ComboBox>().Single(c => c.Name == "Encoding");
+            encoding.SelectedItem = encoding.Items.OfType<UiChoice>().Single(c => c.Value == "shift_jis");
+            Assert.Equal("shift_jis", store.Load().TextEncoding);
+            Assert.Contains("active", advancedButton.Classes);
+
+            previewMode.SelectedItem = previewMode.Items.OfType<UiChoice>().Single(c => c.Value == "text");
+            await Until(() => previewBox.Text?.Contains("こんにちは世界") == true);
+            Assert.Contains("こんにちは世界", previewBox.Text);
         }
         finally
         {

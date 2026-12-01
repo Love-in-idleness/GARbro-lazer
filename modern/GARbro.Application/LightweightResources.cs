@@ -41,14 +41,14 @@ public static class LightweightResources
             BrowserEntry NewEntry(FileSystemInfo f) {cancellation.ThrowIfCancellationRequested();return new(f.Name,f.Name,f is DirectoryInfo ? "directory" : Type(f.Name),f is FileInfo file ? file.Length : 0,f is DirectoryInfo);}
             value = new BrowserListing(location, "directory", true, entries); return true;
         }
-        if (request.Operation != "resource-preview" || request.PreviewMode is not ("auto" or "hex") ||
-            request.ForcedType is not (null or "binary") || !(request.PreviewMode == "hex" || request.ForcedType == "binary" || IsTextName(request.Entry))) return false;
+        if (request.Operation != "resource-preview" || request.PreviewMode is not ("auto" or "hex" or "text") ||
+            request.ForcedType is not (null or "binary") || !(request.PreviewMode is "hex" or "text" || request.ForcedType == "binary" || IsTextName(request.Entry))) return false;
         string root = Path.GetFullPath(location.RootPath), path = Path.GetFullPath(Path.Combine(root, request.Entry));
         string relative = Path.GetRelativePath(root, path);
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar)) throw new IOException("Resource leaves its input directory.");
-        if(request.PreviewMode!="hex" && request.ForcedType!="binary" && !IsPlainTextFile(path))return false;
+        if(request.PreviewMode is not ("hex" or "text") && request.ForcedType!="binary" && !IsPlainTextFile(path))return false;
         using var input = File.OpenRead(path);
-        value = ReadPage(input, request.Entry, request.Offset, request.PreviewMode == "hex" || request.ForcedType == "binary", request.PreviewEncoding ?? request.Context?.TextEncoding ?? "auto");
+        value = ReadPage(input, request.Entry, request.Offset, request.PreviewMode == "hex" || request.ForcedType == "binary", request.PreviewEncoding ?? request.Context?.TextEncoding ?? "auto", request.PreviewMode == "text");
         return true;
     }
     public static ResourcePreview ReadPage(Stream input, string name, long offset, bool hex, string code, bool script = false)

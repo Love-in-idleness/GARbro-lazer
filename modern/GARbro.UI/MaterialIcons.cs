@@ -18,7 +18,7 @@ public static class MaterialIcons
         "Open" => "draft", "Folders" => "folder", "Process" => "inventory_2",
         "Selection" or "Mask" or "AssignType" => "checklist", "View" => "view_sidebar",
         "FolderPanel" => "folder", "BrowsePanel" => "description", "PreviewPanel" => "image",
-        "Settings" => "settings", "Shortcuts" => "tune", "General" or "Formats" => "tune", "Appearance" => "palette", "Decoding" => "text_fields", "Help" => "help", "Back" => "arrow_back", "Forward" => "arrow_forward",
+        "Settings" => "settings", "Shortcuts" => "tune", "General" or "Formats" or "Advanced" => "tune", "Appearance" => "palette", "Decoding" => "text_fields", "Help" => "help", "Back" => "arrow_back", "Forward" => "arrow_forward",
         "Parent" => "arrow_upward", "Refresh" => "refresh", "Convert" => "transform",
         "ExtractSelected" => "download", "PackSelected" => "upload",
         "ExtractAll" => "archive", "PackAll" => "unarchive",

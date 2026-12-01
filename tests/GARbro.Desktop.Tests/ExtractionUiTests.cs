@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -54,9 +55,12 @@ public sealed class ExtractionUiTests
         try
         {
             foreach(string name in new[]{"one.txt","two.txt","leave.txt"})File.WriteAllText(Path.Combine(input,name),name);
-            window.GetVisualDescendants().OfType<Expander>().Single(c=>c.Header as string==text["Advanced"]).IsExpanded=true;
+            var advancedButton=window.GetVisualDescendants().OfType<Button>().Single(c=>c.Name=="AdvancedOptions");
+            var flyout=Assert.IsType<Flyout>(advancedButton.Flyout);
+            flyout.ShowAt(advancedButton);
             await Dispatcher.UIThread.InvokeAsync(()=>{},DispatcherPriority.Background);
-            window.GetVisualDescendants().OfType<TextBox>().Single(c=>c.Name=="Options").Text="{\"Password\":\"reader-only\"}";
+            Assert.IsAssignableFrom<Control>(flyout.Content).GetLogicalDescendants().OfType<TextBox>().Single(c=>c.Name=="Options").Text="{\"Password\":\"reader-only\"}";
+            flyout.Hide();
             await window.LoadArchiveAsync(input);var list=await VisibleFiles(window,3);
             var buttons=window.GetVisualDescendants().OfType<Button>().ToArray();
             var packSelected=buttons.Single(c=>c.Name=="PackSelected");
@@ -102,9 +106,11 @@ public sealed class ExtractionUiTests
             File.Copy(Path.Combine(AppContext.BaseDirectory,"Fixtures","standard.xp3"),path);
             await window.LoadArchiveAsync(path);
             var previous=window.CurrentLocation;
-            window.GetVisualDescendants().OfType<Expander>().Single(c=>c.Header as string==text["Advanced"]).IsExpanded=true;
+            var advancedButton=window.GetVisualDescendants().OfType<Button>().Single(c=>c.Name=="AdvancedOptions");
+            var flyout=Assert.IsType<Flyout>(advancedButton.Flyout);
+            flyout.ShowAt(advancedButton);
             await Dispatcher.UIThread.InvokeAsync(()=>{},DispatcherPriority.Background);
-            var opener=window.GetVisualDescendants().OfType<Button>().Single(c=>c.Name=="Scheme");
+            var opener=Assert.IsAssignableFrom<Control>(flyout.Content).GetLogicalDescendants().OfType<Button>().Single(c=>c.Name=="Scheme");
             Assert.Contains(text["Automatic"],opener.Content?.ToString());
             opener.Command.Execute(null);
             for(int i=0;i<200 && !window.DesktopHost.OwnedWindows.Any();i++)await Task.Delay(25,TestContext.Current.CancellationToken);

@@ -29,10 +29,10 @@ All resources open in tabs inside a single window; subsequent launches and **Ope
 
 1. **Open resources**: drop files or folders onto the window, or use **File → Open / Open folder / Open with format…**. Right-click or middle-click a list entry to open it in a new tab.
 2. **Browse archives**: double-click folders or archives (including nested archives) and navigate via Back, Forward and Up. While loading, you can cancel, switch tabs or open another resource.
-3. **Preview**: view images (fit or 1:1), paged text with per-file encoding and wrap, **Decompiled text** for supported scripts, 64 KiB paged **HEX** with **Jump to offset…**, and manual-play audio/video (never autoplays).
+3. **Preview**: view images (fit or 1:1), switch preview mode (**Automatic**, **Text**, **Decompiled text** for supported scripts, or 64 KiB paged **HEX** with **Jump to offset…**), and play audio/video manually (never autoplays).
 4. **Extract, pack and convert**: extract selected or all entries with optional recursive unpacking (and optional cleanup of output copies only — source files are never modified), pack archives with 22 writable formats, and convert images (including lossless WebP and canvas offset adjustment), audio, video and built-in scripts.
 
-For garbled names or text, choose GBK, Shift-JIS or another encoding under **Settings → Decoding**. Settings also controls language, light/dark/system theme, default output folder, worker limits, per-format options and customizable shortcuts.
+For garbled names or text, choose GBK, Shift-JIS or another encoding directly from the top-right **Advanced** menu alongside game scheme and JSON format options. Settings controls language, light/dark/system theme, default output folder, worker limits, per-format options and customizable shortcuts.
 
 | Default shortcut | Action |
 | --- | --- |

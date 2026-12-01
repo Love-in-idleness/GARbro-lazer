@@ -339,10 +339,12 @@ public sealed partial class MainWindow
         scheme.Content = label + "…";
         ToolTip.SetTip(scheme, label);
         Avalonia.Automation.AutomationProperties.SetName(scheme, Text["Scheme"] + " · " + label);
+        UpdateAdvancedBadge();
     }
 
     async Task ChangeGameScheme()
     {
+        advancedFlyout.Hide();
         var source = listing;
         var location = source.Location;
         int ticket = navigationGeneration;

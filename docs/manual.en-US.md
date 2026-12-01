@@ -18,8 +18,8 @@ The six outlined icon menus at the top group **File, Process, Selection, View, S
 ## Preview, HEX and media playback
 
 - **Images**: switch between fit-to-pane and original 1:1 size (`Ctrl+H` fits the window).
-- **Text and decompiled scripts**: paged view with wrap, copy and per-file encoding selection. For supported scripts, choose **Decompiled text** in the preview selector. Preview encoding affects only the current file and does not change filename decoding.
-- **HEX**: select **HEX (hexadecimal)** under **Preview encoding / HEX** to inspect any file's raw bytes (64 KiB pages with offsets, grouped bytes and ASCII), copy pages, or use **Jump to offset…** with hexadecimal addresses (with or without `0x`).
+- **Text and decompiled scripts**: paged view with wrap and copy; use the **Preview mode** selector in the preview header to switch between **Automatic**, **Text** (decoded with the active text encoding), and **Decompiled text** (for supported scripts). To change text/filename decoding encoding, open **Advanced** in the top-right corner.
+- **HEX**: select **HEX (hexadecimal)** in **Preview mode** to inspect any file's raw bytes (64 KiB pages with offsets, grouped bytes and ASCII), copy pages, or use **Jump to offset…** with hexadecimal addresses (with or without `0x`).
 - **Audio and video**: selecting a media file shows metadata or a still frame only; playback starts only when you click **Play**. Pause, Stop, seek and volume controls are provided; switching files or tabs stops playback and cleans preview caches. Linux uses system SDL2 and FFmpeg (install `ffmpeg` if missing); Windows and macOS bundles include them. Without an audio device, video plays muted.
 
 ## Extracting files
@@ -56,7 +56,7 @@ Recompilation inputs must be UTF-8 or BOM-marked Unicode. Target encoding `auto`
 
 ## Settings, shortcuts and help
 
-- **Settings** (`Ctrl+P`): configure UI language (`en-US`, `zh-CN`, `ru-RU`, `ja-JP`), theme, dynamic colors, default decoding encoding, output folder, timeout/memory limits, per-format settings and keyboard shortcuts. Ordinary settings persist across restarts; passwords and keys stay in memory for the session only.
+- **Advanced & Settings** (`Ctrl+P`): open **Advanced** in the top-right corner to adjust text/filename encoding, game scheme and JSON format options; open **Settings** to configure UI language (`en-US`, `zh-CN`, `ru-RU`, `ja-JP`), theme, dynamic colors, output folder, timeout/memory limits, per-format settings and keyboard shortcuts. Ordinary settings persist across restarts; passwords and keys stay in memory for the session only.
 - **Default shortcuts** (`Command` replaces `Ctrl` on macOS): `Ctrl+O` open, `Ctrl+P` settings, `Ctrl+Q` quit, `Ctrl+T`/`Ctrl+W`/`Ctrl+Tab` tabs, `F3` pack selected, `F4` extract selected, `F5` refresh, `F6` convert, `Enter` open selected, `Backspace`/`Ctrl+PageUp` parent, `Alt+←/→` back/forward, `Ctrl+A` select all, `Ctrl+C` copy filenames, `Esc` cancel, `Alt+Shift+T`/`S` toggle toolbar/status bar. Customize and resolve conflicts under **Settings → Keyboard shortcuts**.
 - **Help and local schemes**: includes offline manual, troubleshooting, licenses, About (lists registered formats; see `compatibility.md` for verified coverage), manual update checks, **Import local scheme database…** (load a SchemeTool `.json`/`.json.gz` export offline over the bundled database), and **Export logs** (local redacted ZIP, never auto-uploaded).
 

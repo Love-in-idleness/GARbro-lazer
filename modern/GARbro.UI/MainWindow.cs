@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -34,31 +35,34 @@ public sealed partial class MainWindow : AppWindow
     readonly WrapPanel toolbar = new() { Orientation = Orientation.Horizontal, ItemSpacing = 8 };
     readonly StackPanel footer = new() { Spacing = 6 };
     readonly TextBox search = new() { Name = "Search", Width = 220 };
-    readonly Button scheme = new() { Name = "Scheme", MaxWidth = 500 };
-    readonly TextBox options = new() { Name = "Options", AcceptsReturn = true, MinHeight = 55, PlaceholderText = "{\"Password\": \"…\"}" };
+    readonly Button scheme = new() { Name = "Scheme", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+    readonly TextBox options = new() { Name = "Options", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64, PlaceholderText = "{\"Password\": \"…\"}" };
     readonly TextBox path = new() { Name = "Location", HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly ListBox folders = new() { Name = "Folders" };
     readonly ListBox files = new() { Name = "Files", SelectionMode = SelectionMode.Multiple, ItemsSource = Array.Empty<BrowserEntry>(), IsEnabled = false };
     readonly Image image = new() { Name = "PreviewImage", Stretch = Stretch.Uniform };
     readonly ScrollViewer imageScroll = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, CornerRadius = new CornerRadius(12), ClipToBounds = true };
-    readonly StackPanel encodingControls = new() { Spacing = 6, IsVisible = false };
-    readonly ComboBox previewEncoding = new() { Name = "PreviewEncoding", ItemsSource = new[] { "auto", "gbk", "shift_jis", "utf-8", "utf-16", "gb18030", "big5" }, SelectedIndex = 0, MinWidth = 115 };
-    readonly Grid browser = new() { ColumnDefinitions = new("180,*,350"), ColumnSpacing = 14 };
-    readonly TextBox text = new() { IsReadOnly = true, AcceptsReturn = true, FontFamily = FontFamily.Parse("monospace") };
-    readonly CheckBox wrap = new() { IsVisible = false };
-    readonly TextBlock previewInfo = new() { TextWrapping = TextWrapping.Wrap, MaxHeight = 100 }, status = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly ComboBox previewEncoding = new() { Name = "PreviewEncoding", MinWidth = 112, IsVisible = false };
+    readonly Grid browser = new() { ColumnDefinitions = new("170,*,380"), ColumnSpacing = 12 };
+    readonly TextBox text = new() { IsReadOnly = true, AcceptsReturn = true, FontFamily = FontFamily.Parse("monospace"), FontSize = 13 };
+    readonly CheckBox wrap = new() { IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+    readonly TextBlock previewInfo = new() { TextWrapping = TextWrapping.Wrap, MaxHeight = 90, Classes = { "muted" }, FontSize = 12, IsVisible = false }, status = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     readonly TextBlock emptyTitle = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center }, emptyBody = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 360, Classes = { "muted" } };
     readonly StackPanel fileEmpty = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(16) };
     readonly StackPanel emptyActions = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 8 };
     readonly TextBlock previewPrompt = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } };
     readonly ProgressBar progress = new() { Minimum = 0, Maximum = 1, Height = 4 };
-    readonly StackPanel audioControls = new() { Spacing = 8, IsVisible = false };
-    readonly WrapPanel pageControls = new() { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6, IsVisible = false };
+    readonly StackPanel audioControls = new() { Spacing = 8, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
+    readonly WrapPanel pageControls = new() { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
     Button jumpToOffset;
     readonly Slider position = new() { Minimum = 0, Maximum = 1 }, volume = new() { Minimum = 0, Maximum = 1, Value = 1 };
     readonly TextBlock playbackInfo = new();
     readonly Dictionary<string, (Button Button, string Key)> sortHeaders = new(StringComparer.Ordinal);
-    readonly Expander advanced = new();
+    readonly Button advancedButton = new() { Name = "AdvancedOptions", Classes = { "advancedToggle" } };
+    readonly Flyout advancedFlyout = new() { Placement = PlacementMode.BottomEdgeAlignedRight };
+    readonly TextBlock advancedButtonLabel = new() { VerticalAlignment = VerticalAlignment.Center };
+    readonly ComboBox textEncoding = new() { Name = "Encoding", IsEditable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly TextBlock encodingError = new() { Classes = { "error" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     readonly CancellationTokenSource lifetime = new();
     List<ResourceLocation> history => currentTab.History;
     List<ResourceLocation> roots => currentTab.Roots;
@@ -66,7 +70,7 @@ public sealed partial class MainWindow : AppWindow
     readonly Dictionary<string, Dictionary<string, string>> sessionOptions = new(StringComparer.Ordinal);
     CancellationTokenSource active, previewCancellation, navigationCancellation, filterCancellation;
     int navigationGeneration, filterGeneration;
-    bool loading, changingEncoding, updatingRows;
+    bool loading, changingEncoding, changingTextEncoding, updatingRows;
     readonly PreviewMemoryCache previewCache = new(64L << 20);
     BrowserListing listing {get=>currentTab.Listing;set=>currentTab.Listing=value;}
     ResourceFormatInfo[] catalog;
@@ -95,15 +99,15 @@ public sealed partial class MainWindow : AppWindow
         if (!UiPlatform.IsMobile)
             try { Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://GARbro.UI/Assets/app-icon.ico"))); } catch (FileNotFoundException) { }
         CreateCommands();
-        var layout = new Grid { RowDefinitions = new("Auto,Auto,Auto,*,Auto,Auto"), Margin = new Thickness(16), RowSpacing = 8 };
+        var layout = new Grid { RowDefinitions = new("Auto,Auto,Auto,*,Auto,Auto"), Margin = new Thickness(14, 10, 14, 12), RowSpacing = 6 };
         Classes.Add("page");
         var heading = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 12 };
-        var brand = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 12 };
-        var brandImage = new Image { Width = 36, Height = 36, VerticalAlignment = VerticalAlignment.Center, Source = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://GARbro.UI/Assets/app-icon-64.png"))) };
+        var brand = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 10 };
+        var brandImage = new Image { Width = 32, Height = 32, VerticalAlignment = VerticalAlignment.Center, Source = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://GARbro.UI/Assets/app-icon-64.png"))) };
         brand.Children.Add(brandImage);
-        var brandText = new StackPanel(); Grid.SetColumn(brandText, 1); brand.Children.Add(brandText);
-        brandText.Children.Add(new TextBlock { Text = "GARbro", FontSize = 24, FontWeight = FontWeight.SemiBold });
-        var subtitle = Label("Subtitle"); subtitle.Classes.Add("muted"); subtitle.FontSize = 12; brandText.Children.Add(subtitle); heading.Children.Add(brand);
+        var brandText = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(brandText, 1); brand.Children.Add(brandText);
+        brandText.Children.Add(new TextBlock { Text = "GARbro", FontSize = 20, FontWeight = FontWeight.SemiBold });
+        var subtitle = Label("Subtitle"); subtitle.Classes.Add("muted"); subtitle.FontSize = 11; brandText.Children.Add(subtitle); heading.Children.Add(brand);
         var compactNavigation = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 4 };
         foreach (string key in new[] { "FolderPanel", "BrowsePanel", "PreviewPanel" })
         {
@@ -115,9 +119,45 @@ public sealed partial class MainWindow : AppWindow
             button.Click += (_, _) => { compactPanel = key; ArrangeBrowser(); foreach (var child in compactNavigation.Children.OfType<Button>()) child.Classes.Set("selected", ReferenceEquals(child, button)); }; Grid.SetColumn(button, compactNavigation.Children.Count); compactNavigation.Children.Add(button);
         }
         Grid.SetRow(compactNavigation, 5); layout.Children.Add(compactNavigation); layout.Children.Add(heading);
-        Grid.SetColumn(menu, 1); menu.VerticalAlignment = VerticalAlignment.Center;
-        heading.Children.Add(menu); BuildMenus();
-        var operations = new StackPanel { Spacing = 8 };
+        var advancedContent = new StackPanel { Width = 320, Spacing = 8 };
+        var encodingHeader = Label("Encoding"); encodingHeader.Classes.Add("muted"); encodingHeader.FontSize = 12;
+        advancedContent.Children.Add(encodingHeader);
+        advancedContent.Children.Add(textEncoding);
+        advancedContent.Children.Add(encodingError);
+        var schemeHeader = Label("Scheme"); schemeHeader.Classes.Add("muted"); schemeHeader.FontSize = 12; schemeHeader.Margin = new Thickness(0, 4, 0, 0);
+        scheme.Command = commands["ChangeGameScheme"];
+        advancedContent.Children.Add(schemeHeader);
+        advancedContent.Children.Add(scheme);
+        var optionsHeader = Label("Options"); optionsHeader.Classes.Add("muted"); optionsHeader.FontSize = 12; optionsHeader.Margin = new Thickness(0, 4, 0, 0);
+        options.TextChanged += (_, _) => UpdateAdvancedBadge();
+        advancedContent.Children.Add(optionsHeader);
+        advancedContent.Children.Add(options);
+        advancedFlyout.Content = advancedContent;
+        advancedButtonLabel.Bind(TextBlock.TextProperty, Bind("Advanced"));
+        var advancedButtonContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        advancedButtonContent.Children.Add(MaterialIcons.Create("Advanced", 18));
+        advancedButtonContent.Children.Add(advancedButtonLabel);
+        advancedButton.Content = advancedButtonContent;
+        advancedButton.Bind(ToolTip.TipProperty, Bind("Advanced"));
+        advancedButton.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Bind("Advanced"));
+        advancedButton.Flyout = advancedFlyout;
+        textEncoding.SelectionChanged += (_, _) =>
+        {
+            if (changingTextEncoding || textEncoding.SelectedItem is not UiChoice choice) return;
+            ApplyTextEncoding(choice.Value);
+        };
+        textEncoding.PropertyChanged += (_, e) =>
+        {
+            if (changingTextEncoding || e.Property != ComboBox.TextProperty) return;
+            ApplyTextEncoding(textEncoding.Text);
+        };
+        var headerRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        menu.VerticalAlignment = VerticalAlignment.Center;
+        headerRight.Children.Add(menu);
+        headerRight.Children.Add(advancedButton);
+        Grid.SetColumn(headerRight, 1);
+        heading.Children.Add(headerRight); BuildMenus();
+        var operations = new StackPanel { Spacing = 6 };
         operations.Children.Add(BuildTabs());
         foreach (string key in new[] { "Back", "Forward", "Parent" }) toolbar.Children.Add(IconButton(key));
         toolbar.Children.Add(new Border { Classes = { "toolbarSeparator" } });
@@ -158,15 +198,8 @@ public sealed partial class MainWindow : AppWindow
                 await Guard(() => NavigateInput(path.Text));
             }
         };
-        var locationRow = new Grid { ColumnDefinitions = new("*,220"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 8, RowSpacing = 8 };
+        var locationRow = new Grid { ColumnDefinitions = new("*,220"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 8, RowSpacing = 6 };
         locationRow.Children.Add(path); Grid.SetColumn(search, 1); locationRow.Children.Add(search); operations.Children.Add(locationRow);
-        var advancedContent = new StackPanel { Spacing = 6 };
-        var schemeLabel = Label("Scheme"); schemeLabel.VerticalAlignment = VerticalAlignment.Center;
-        scheme.Command = commands["ChangeGameScheme"];
-        var keyRow = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 12 };
-        keyRow.Children.Add(schemeLabel); Grid.SetColumn(scheme, 1); keyRow.Children.Add(scheme);
-        advancedContent.Children.Add(keyRow); advancedContent.Children.Add(options);
-        advanced.Bind(Expander.HeaderProperty, Bind("Advanced")); advanced.Content = advancedContent; operations.Children.Add(advanced);
         Grid.SetRow(operations, 2); layout.Children.Add(operations);
         var folderPanel = new DockPanel(); var foldersLabel = Label("Folders"); foldersLabel.Classes.Add("sectionTitle"); DockPanel.SetDock(foldersLabel, Dock.Top);
         folderPanel.Children.Add(foldersLabel); folderPanel.Children.Add(folders); browser.Children.Add(folderPanel);
@@ -186,7 +219,7 @@ public sealed partial class MainWindow : AppWindow
         files.ItemTemplate = new FuncDataTemplate<BrowserEntry>((entry, _) =>
         {
             if (entry == null) return new Control();
-            var row = new Grid { Name="BrowserEntryRow",ColumnDefinitions = new("*,140,90"), Margin = new Thickness(8, 6) };
+            var row = new Grid { Name="BrowserEntryRow",ColumnDefinitions = new("*,140,90"), Margin = new Thickness(6, 2) };
             var name = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 10,ClipToBounds=true };
             name.Children.Add(MaterialIcons.Create(entry.IsDirectory ? "Folders" : entry.Type switch { "image" => "Images", "audio" => "Audio", "video" => "Video", "script" => "Text", "archive" => "Process", _ => "Other" }, 20));
             var filename = new TextBlock { Name="EntryFilename",Text = entry.DisplayName, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(filename, 1); name.Children.Add(filename); row.Children.Add(name);
@@ -229,8 +262,16 @@ public sealed partial class MainWindow : AppWindow
         foreach (string key in new[] { "Open", "OpenFolder" }) { var button = Button(key); button.Name = null; if (key == "Open") button.Classes.Add("primary"); emptyActions.Children.Add(button); }
         fileEmpty.Children.Add(emptyActions); Grid.SetRow(fileEmpty, 1); list.Children.Add(fileEmpty); Grid.SetColumn(list, 1); browser.Children.Add(list);
         var previewPanel = new Grid { RowDefinitions = new("Auto,Auto,*"), RowSpacing = 6 };
-        var previewLabel = Label("Preview"); previewLabel.Classes.Add("sectionTitle"); previewLabel.Margin = new Thickness(4, 0, 0, 0);
-        previewPanel.Children.Add(previewLabel); Grid.SetRow(previewInfo, 1); previewPanel.Children.Add(previewInfo);
+        var previewHeader = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+        var previewLabel = Label("Preview"); previewLabel.Classes.Add("sectionTitle"); previewLabel.Margin = new Thickness(4, 0, 0, 0); previewLabel.VerticalAlignment = VerticalAlignment.Center;
+        previewHeader.Children.Add(previewLabel);
+        previewEncoding.Classes.Add("previewMode");
+        previewEncoding.Bind(ToolTip.TipProperty, Bind("PreviewEncoding"));
+        previewEncoding.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Bind("PreviewEncoding"));
+        Grid.SetColumn(previewEncoding, 1); previewHeader.Children.Add(previewEncoding);
+        previewPanel.Children.Add(previewHeader);
+        previewInfo.Margin = new Thickness(4, 0, 4, 0);
+        Grid.SetRow(previewInfo, 1); previewPanel.Children.Add(previewInfo);
         var content = new Grid { ClipToBounds = true }; imageScroll.Content = new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = image }; content.Children.Add(imageScroll); content.Children.Add(text); previewPrompt.Bind(TextBlock.TextProperty, Bind("SelectPreview")); content.Children.Add(previewPrompt);
         BuildPlayback(); DockPanel.SetDock(audioControls, Dock.Bottom);
         var previewStack = new DockPanel(); DockPanel.SetDock(pageControls, Dock.Bottom); previewStack.Children.Add(pageControls); previewStack.Children.Add(content);
@@ -245,11 +286,13 @@ public sealed partial class MainWindow : AppWindow
         SizeChanged += (_, _) =>
         {
             bool narrow = Bounds.Width < 600; compactNavigation.IsVisible = Bounds.Width < 1000; subtitle.IsVisible = !narrow;
+            advancedButtonLabel.IsVisible = !narrow;
+            advancedButton.Padding = narrow ? new Thickness(9, 6) : new Thickness(12, 6);
             bool secondMenuRow = Bounds.Width < 720;
-            if (secondMenuRow && menu.Parent == heading)
-            { heading.Children.Remove(menu); Grid.SetColumn(menu, 0); Grid.SetRow(menu, 1); layout.Children.Add(menu); }
+            if (secondMenuRow && menu.Parent == headerRight)
+            { headerRight.Children.Remove(menu); Grid.SetColumn(menu, 0); Grid.SetRow(menu, 1); layout.Children.Add(menu); }
             else if (!secondMenuRow && menu.Parent == layout)
-            { layout.Children.Remove(menu); Grid.SetRow(menu, 0); Grid.SetColumn(menu, 1); heading.Children.Add(menu); }
+            { layout.Children.Remove(menu); Grid.SetRow(menu, 0); Grid.SetColumn(menu, 0); headerRight.Children.Insert(0, menu); }
             menu.Spacing = narrow ? 0 : 2; locationRow.ColumnDefinitions = new(narrow ? "*" : "*,220");
             foreach (var sep in toolbar.Children.OfType<Border>()) sep.IsVisible = !narrow;
             Grid.SetColumn(search, narrow ? 0 : 1); Grid.SetRow(search, narrow ? 1 : 0); search.Width = narrow ? double.NaN : 220;
@@ -263,12 +306,9 @@ public sealed partial class MainWindow : AppWindow
             pageControls.Children.Add(button);
         }
         jumpToOffset = Button("JumpToOffset"); jumpToOffset.IsVisible = false; pageControls.Children.Add(jumpToOffset);
-        var encodingRow=new Grid {RowDefinitions=new("Auto,Auto"),RowSpacing=4};
-        var encodingLabel=Label("PreviewEncoding");encodingLabel.FontSize=12;encodingLabel.TextWrapping=TextWrapping.Wrap;
-        encodingRow.Children.Add(encodingLabel);Grid.SetRow(previewEncoding,1);previewEncoding.HorizontalAlignment=HorizontalAlignment.Stretch;encodingRow.Children.Add(previewEncoding);encodingControls.Children.Add(encodingRow);
         wrap.IsChecked = Settings.WrapText; wrap.Bind(ContentControl.ContentProperty, Bind("Wrap"));
         wrap.IsCheckedChanged += (_, _) => { Settings.WrapText = wrap.IsChecked == true; ApplyPreviewWrap(); };
-        encodingControls.Children.Add(wrap); DockPanel.SetDock(encodingControls, Dock.Bottom); previewStack.Children.Insert(0, encodingControls);
+        pageControls.Children.Add(wrap);
         previewEncoding.SelectionChanged += async (_, _) => { if (!changingEncoding && previewEntry != null) await Guard(() => ShowPreviewPage(0)); };
         text.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) ApplyPreviewWrap(); };
         search.PropertyChanged += (_, e) =>
@@ -328,7 +368,7 @@ public sealed partial class MainWindow : AppWindow
         if (browser.Children.Count < 3) return;
         double width = Bounds.Width;
         bool narrow = width < 600;
-        browser.ColumnDefinitions = new(width >= 1000 ? "180,*,350" : width >= 600 ? "0,*,300" : "*");
+        browser.ColumnDefinitions = new(width >= 1000 ? "170,*,380" : width >= 600 ? "0,*,320" : "*");
         for (int i = 0; i < 3; i++)
         {
             bool visible = width >= 1000 || width >= 600 && i > 0 || narrow && i == (compactPanel == "FolderPanel" ? 0 : compactPanel == "PreviewPanel" ? 2 : 1);
@@ -511,7 +551,8 @@ public sealed partial class MainWindow : AppWindow
         string count = !string.IsNullOrEmpty(search.Text) && files.ItemCount != listing.Entries.Length
             ? $"{files.ItemCount} / {listing.Entries.Length}"
             : listing.Entries.Length == 1 ? Text["OneEntry"] : Text.Format("EntryCount", listing.Entries.Length);
-        status.Text = scope + " · " + count;
+        string encodingBadge = string.Equals(Settings.TextEncoding, "auto", StringComparison.OrdinalIgnoreCase) ? "" : " · " + Settings.TextEncoding;
+        status.Text = scope + " · " + count + encodingBadge;
     }
     sealed record FolderNode(string Title, ResourceLocation Location, bool Child = false);
     void BuildFolders()
@@ -609,8 +650,8 @@ public sealed partial class MainWindow : AppWindow
         ClearPreview();
         if (files.SelectedItem is not BrowserEntry { IsDirectory: false } entry || listing == null) return;
         UpdatePreviewEncodings(code, entry);
-        previewPrompt.IsVisible = false; previewInfo.Text = Text["Preparing"];
-        previewEntry = entry; encodingControls.IsVisible = true;
+        previewPrompt.IsVisible = false; previewInfo.Text = Text["Preparing"]; previewInfo.IsVisible = true;
+        previewEntry = entry; previewEncoding.IsVisible = true;
         currentTab.Selection=files.SelectedItems.Cast<BrowserEntry>().Select(e=>e.Name).ToArray();UpdateTabHeaders();
         await ShowPreviewPage(offset, debounce: true);
     }
@@ -618,7 +659,7 @@ public sealed partial class MainWindow : AppWindow
     {
         ++generation; previewCancellation?.Cancel(); StopAudio();
         previewEntry = null; preview = null; previewPrompt.IsVisible = true; bitmap?.Dispose(); bitmap = null; image.Source = null;
-        imageScroll.IsVisible = text.IsVisible = audioControls.IsVisible = pageControls.IsVisible = encodingControls.IsVisible = false;
+        imageScroll.IsVisible = text.IsVisible = audioControls.IsVisible = pageControls.IsVisible = previewEncoding.IsVisible = previewInfo.IsVisible = false;
         text.Text = previewInfo.Text = "";
         UpdateCommands();
     }
@@ -649,7 +690,7 @@ public sealed partial class MainWindow : AppWindow
                 try
                 {
                     result=await Request<ResourcePreview>(new("resource-preview",null,Location:location,Entry:entry.Name,ForcedType:forced,Offset:offset,
-                        PreviewMode:code is "hex" or "script"?code:"auto",PreviewEncoding:code is "hex" or "auto" or "script"?null:code,Output:output,
+                        PreviewMode:code is "hex" or "script" or "text"?code:"auto",PreviewEncoding:null,Output:output,
                         PreviewWidth:Settings.FitImage?Math.Max(320,(int)imageScroll.Bounds.Width*2):0,
                         PreviewHeight:Settings.FitImage?Math.Max(320,(int)imageScroll.Bounds.Height*2):0),cancel.Token);
                     if(result.Pixels is { } pixels)
@@ -670,6 +711,7 @@ public sealed partial class MainWindow : AppWindow
             jumpToOffset.IsVisible = result.Kind == "binary";
             if (forceHex) UpdatePreviewEncodings("hex", entry);
             previewInfo.Text=result.Kind is "text" or "binary"?result.Title:result.Text;
+            previewInfo.IsVisible = !string.IsNullOrEmpty(previewInfo.Text);
             text.Text = result.Text;
             ApplyPreviewWrap();
             UpdateCommands();
@@ -689,6 +731,7 @@ public sealed partial class MainWindow : AppWindow
                 string message = forceHex && (e is WorkerOperationException { RemoteType: "ArgumentOutOfRangeException" } or ArgumentOutOfRangeException)
                     ? Text["HexOffsetOutOfRange"] : Text.ErrorMessage(e.Message);
                 previewInfo.Text = Text["Error"] + ": " + message;
+                previewInfo.IsVisible = true;
             }
         }
         finally { if (ReferenceEquals(previewCancellation, cancel)) previewCancellation = null; UpdateCommands(); }
@@ -697,6 +740,7 @@ public sealed partial class MainWindow : AppWindow
     {
         bool languageChanged = Text.Language != Settings.EffectiveLanguage;
         Text.Change(Settings.EffectiveLanguage);
+        SyncTextEncoding();
         RefreshSchemeButton();
         if (languageChanged || !previewEncoding.Items.OfType<UiChoice>().Any())
         {
@@ -712,6 +756,71 @@ public sealed partial class MainWindow : AppWindow
         ApplyShortcutBindings(); if (save) store.Save(Settings); BuildMenus(); files.ContextMenu = BuildContextMenu();
         UpdateSortHeaders(); RefreshFiles(); BuildFolders(); UpdateTabHeaders();
     }
+    void SyncTextEncoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var values = new[] { "auto", "gbk", "shift_jis", "utf-8", "utf-16", "utf-16BE", "gb18030", "big5" }
+            .Concat(Encoding.GetEncodings().Select(e => e.Name)).Distinct().ToArray();
+        var choices = values.Select(value => new UiChoice(value, value == "auto" ? Text["Auto"] : value)).ToArray();
+        changingTextEncoding = true;
+        try
+        {
+            textEncoding.ItemsSource = choices;
+            var match = choices.FirstOrDefault(c => string.Equals(c.Value, Settings.TextEncoding, StringComparison.OrdinalIgnoreCase));
+            textEncoding.SelectedItem = match;
+            if (match == null) textEncoding.Text = Settings.TextEncoding;
+            encodingError.Text = "";
+            encodingError.IsVisible = false;
+        }
+        finally { changingTextEncoding = false; }
+        UpdateAdvancedBadge();
+    }
+    void ApplyTextEncoding(string raw)
+    {
+        string trimmed = raw?.Trim() ?? "";
+        string normalized = trimmed.Length == 0 || trimmed == Text["Auto"] ? "auto" : trimmed;
+        try { new DecoderContext(TextEncoding: normalized).ResolveEncoding(); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException)
+        {
+            encodingError.Text = Text.ErrorMessage(e.Message);
+            encodingError.IsVisible = true;
+            return;
+        }
+        encodingError.Text = "";
+        encodingError.IsVisible = false;
+        if (string.Equals(Settings.TextEncoding, normalized, StringComparison.Ordinal)) return;
+        Settings.TextEncoding = normalized;
+        SaveState();
+        previewCache.Clear();
+        UpdateAdvancedBadge();
+        if (!busy && !loading) UpdateListingStatus();
+        if (listing != null && !listing.Physical)
+        {
+            var selected = files.SelectedItem as BrowserEntry;
+            var target = listing.Location with { Fingerprint = null };
+            _ = Guard(async () =>
+            {
+                await LoadLocationAsync(target, false, true);
+                if (selected != null && listing != null)
+                    files.SelectedItem = listing.Entries.FirstOrDefault(e => selected.Index >= 0 ? e.Index == selected.Index : e.Name == selected.Name);
+            });
+        }
+        else if (previewEntry != null)
+        {
+            long offset = preview?.Offset ?? 0;
+            _ = Guard(() => ShowPreviewPage(offset));
+        }
+    }
+    void UpdateAdvancedBadge()
+    {
+        var source = listing;
+        string schemeName = source?.ProviderId == null ? "" : SchemeName(sessionOptions.GetValueOrDefault(source.Location.RootPath)
+            ?.GetValueOrDefault(ScopedOptionsProvider.FormatKey(source.Location, source.ProviderId)));
+        bool active = !string.Equals(Settings.TextEncoding, "auto", StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrWhiteSpace(options.Text)
+            || !string.IsNullOrEmpty(schemeName);
+        advancedButton.Classes.Set("active", active);
+    }
     void ApplyPreviewWrap()
     {
         bool hex = preview?.Kind == "binary";
@@ -724,11 +833,11 @@ public sealed partial class MainWindow : AppWindow
     }
     void UpdatePreviewEncodings(string code, BrowserEntry entry)
     {
-        var choices = new List<UiChoice> { new("auto", Text["Automatic"]), new("hex", Text["HexPreview"]) };
+        var choices = new List<UiChoice> { new("auto", Text["Automatic"]), new("text", Text["TextPreview"]) };
         if (entry is { IsDirectory: false } && !(listing?.Tag == "media" && listing.Location.InputFormatId != null) &&
             (ScriptOutputFormats.ForInput(entry.Name) != null || ScriptOutputFormats.NeedsSignature(entry.Name)))
             choices.Add(new("script", Text["DecompiledPreview"]));
-        choices.AddRange(new[] { "gbk", "shift_jis", "utf-8", "utf-16", "gb18030", "big5" }.Select(value => new UiChoice(value, value)));
+        choices.Add(new("hex", Text["HexPreview"]));
         changingEncoding = true;
         try { previewEncoding.ItemsSource = choices; previewEncoding.SelectedItem = choices.FirstOrDefault(choice => choice.Value == code) ?? choices[0]; }
         finally { changingEncoding = false; }
@@ -738,7 +847,8 @@ public sealed partial class MainWindow : AppWindow
         busy = value; progress.IsIndeterminate = progress.IsVisible = value; footer.IsVisible = Settings.StatusVisible || value; status.Classes.Remove("error");
         path.IsEnabled = search.IsEnabled = folders.IsEnabled = !value;
         files.IsEnabled = !value && files.ItemCount > 0;
-        advanced.IsEnabled = pageControls.IsEnabled = previewEncoding.IsEnabled = audioControls.IsEnabled = !value;
+        advancedButton.IsEnabled = pageControls.IsEnabled = previewEncoding.IsEnabled = audioControls.IsEnabled = !value;
+        if (value) advancedFlyout.Hide();
         UpdateCommands();
     }
     void UpdateCommands()

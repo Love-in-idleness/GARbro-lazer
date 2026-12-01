@@ -69,9 +69,9 @@ public sealed class SettingsTests
         finally{window.Close();}
     }
     [AvaloniaFact]
-    public async System.Threading.Tasks.Task SettingsDialogSavesEditableEncodingAndTheme()
+    public async System.Threading.Tasks.Task SettingsDialogSavesThemeAndPreservesTextEncoding()
     {
-        var owner=new Window();owner.Show();var settings=new AppSettings();
+        var owner=new Window();owner.Show();var settings=new AppSettings { TextEncoding = "936" };
         try
         {
             var dialog=new SettingsWindow(settings,new DesktopText("en-US"),Array.Empty<GARbro.Application.ResourceFormatInfo>());
@@ -81,7 +81,7 @@ public sealed class SettingsTests
             tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(t=>t.Name=="Appearance");
             var theme=dialog.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="Theme");theme.SelectedItem=theme.Items.OfType<UiChoice>().Single(c=>c.Value=="dark");
             tabs.SelectedItem=tabs.Items.OfType<TabItem>().Single(t=>t.Name=="Decoding");
-            dialog.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="Encoding").Text="936";
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<ComboBox>(), c=>c.Name=="Encoding");
             dialog.GetVisualDescendants().OfType<Button>().Single(b=>b.Content as string=="Save").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Assert.True(await result);Assert.Equal("936",settings.TextEncoding);Assert.Equal("dark",settings.Theme);Assert.Equal("en-US",settings.Language);
         }
