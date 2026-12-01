@@ -1,6 +1,6 @@
 # Migration status
 
-The cross-platform `.NET 11` migration (`modern` branch) has graduated past its initial preview milestones and is shipping as the **`v1.1.x`** desktop release line (current version: **`v1.1.4`**), alongside a development preview for **Android 12+**.
+The cross-platform `.NET 11` migration (`modern` branch) has graduated past its initial preview milestones and is shipping as the **`v1.2.x`** desktop release line (current version: **`v1.2.0`**), alongside a development preview for **Android 12+**.
 
 ## Milestone summary
 

@@ -5,8 +5,8 @@
     <RootNamespace>GARbro.Mobile</RootNamespace>
     <ApplicationId>org.garbro.garbro</ApplicationId>
     <ApplicationTitle>GARbro</ApplicationTitle>
-    <ApplicationVersion>101049999</ApplicationVersion>
-    <ApplicationDisplayVersion>1.1.4</ApplicationDisplayVersion>
+    <ApplicationVersion>102009999</ApplicationVersion>
+    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>31</SupportedOSPlatformVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifier>

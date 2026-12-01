@@ -13,7 +13,7 @@ The registered Store identity lives in [tools/installers/store-identity.json](..
 Run on Windows with **.NET 11 SDK**, **Python 3**, **Windows SDK** (`MakeAppx`) and MSYS2 tools installed:
 
 ```powershell
-python tools/package-store.py --version 1.1.4
+python tools/package-store.py --version 1.2.0
 ```
 
 - Publishes `GARbro.Desktop`, `GARbro.Worker` and `GARbro.Cli` into one shared `app/` directory with a single self-contained **`.NET 11.0.0`** runtime (`x64` and `arm64`), bundled SDL2, LGPL FFmpeg 8.0.3 (with XZ-compressed corresponding source) and scheme database.
@@ -22,7 +22,7 @@ python tools/package-store.py --version 1.1.4
 
 ## Versioning and identity rules
 
-- Store package version is controlled by [release/store-version.txt](../release/store-version.txt) (currently `1.1.4.0`, fourth component always `0`). Increment it for **every** new Store submission — never reuse a previously submitted version.
+- Store package version is controlled by [release/store-version.txt](../release/store-version.txt) (currently `1.2.0.0`, fourth component always `0`). Increment it for **every** new Store submission — never reuse a previously submitted version.
 - Never upload the side-loaded `win-x64.msix` / `win-arm64.msix` preview packages to Partner Center. Side-loaded MSIX keeps its separate preview identity and can coexist alongside the Store app.
 - The **Microsoft Store packages** workflow (`.github/workflows/store.yml`) runs from `Release` or manual `workflow_dispatch` and smoke-tests the self-contained x64 CLI with `DOTNET_ROOT` disabled. Actual Partner Center upload and certification answers remain manual maintainer steps (see [docs/store/README.md](store/README.md)).
 
