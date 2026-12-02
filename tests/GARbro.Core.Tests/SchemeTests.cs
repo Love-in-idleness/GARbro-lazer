@@ -18,17 +18,21 @@ public sealed class SchemeTests
     {
         var report = ArchiveService.BundledSchemes;
         Assert.NotNull(report);
-        Assert.Equal(151, report.Version);
+        Assert.Equal(152, report.Version);
         Assert.Empty(report.Failed);
         Assert.Contains("XP3", report.Applied);
         Assert.Equal(78, report.Applied.Length);
         Assert.Contains("LUCA-SCRIPT", report.Applied);
+        Assert.Contains("WAR", report.Applied);
         Assert.Empty(report.Unported);
         Assert.Contains("DXA", report.Applied);
         Assert.Contains("DXA8", report.Applied);
         Assert.Contains("RCT", report.Applied);
         Assert.Contains("PCK/TAMAMO", report.Applied);
         Assert.True(Xp3Opener.KnownSchemes.Count >= 500);
+        var war = Assert.IsType<GameRes.Formats.ShiinaRio.WarcScheme>(FormatCatalog.Instance.ArcFormats.Single(f => f.Tag == "WAR").Scheme);
+        Assert.True(war.KnownSchemes.Length >= 167);
+        Assert.Contains(war.KnownSchemes, s => s.Name == "EDEN IV");
     }
 
     [Fact]

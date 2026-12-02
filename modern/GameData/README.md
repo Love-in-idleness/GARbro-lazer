@@ -1,6 +1,6 @@
 # Portable scheme data
 
-`Formats.json.gz` bundles all **78** scheme groups consumed by the portable providers (`0` unported), plus the legacy game-name map, at database **version 151** (portable schema **2**). This includes the migrated game schemes from `ArcFormats/Resources/Formats.dat` as well as the 11 `LUCA-SCRIPT` profiles (`SchemeTool/Data/SOURCE.md`). No local user game files or credentials are included; original data and licenses remain intact.
+`Formats.json.gz` bundles all **78** scheme groups consumed by the portable providers (`0` unported), plus the legacy game-name map, at database **version 152** (portable schema **2**). This includes the migrated game schemes from `ArcFormats/Resources/Formats.dat` as well as the 11 `LUCA-SCRIPT` profiles (`SchemeTool/Data/SOURCE.md`). No local user game files or credentials are included; original data and licenses remain intact.
 
 `schemes.json` records the database version, portable schema version, source SHA-256, bundled JSON SHA-256 and exact applied/excluded tag sets. The schema-2 export preserves inherited private serialized fields and avoids computed password setters.
 
