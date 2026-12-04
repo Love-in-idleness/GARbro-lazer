@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using GARbro.Domain;
 using GARbro.Media;
+using GARbro.Scripting;
 
 namespace GARbro.Application;
 
@@ -16,10 +17,20 @@ public static class LightweightResources
         ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" or ".wav" or ".mp3" or ".ogg" or ".opus" or ".flac" or ".aiff";
     static System.Collections.Generic.Dictionary<string,string> registered = new(StringComparer.OrdinalIgnoreCase);
     public static void RegisterTypes(System.Collections.Generic.Dictionary<string,string> types) => registered=new(types,StringComparer.OrdinalIgnoreCase);
-    public static string Type(string name, string declared = null) =>
+    public static string Type(string name, string declared = null, string parentArchiveTag = null) =>
         MediaInfo.IsVideoName(name) ? "video" : MediaInfo.IsAudioName(name) ? "audio" :
-        ScriptOutputFormats.ForInput(name) != null ? "script" :
+        ScriptOutputFormats.ForInput(name) != null || ScriptDetector.DetectByName(name, parentArchiveTag) != null ? "script" :
         declared ?? (registered.TryGetValue(Path.GetExtension(name).TrimStart('.'), out string kind) ? kind : CommonType(name));
+    internal static ScriptPreviewInfo ToScriptPreview(ScriptDetection detection) =>
+        detection == null ? null : new(detection.Format, detection.Engine, detection.Kind, detection.Capability, detection.SuggestedEncoding);
+    internal static ScriptPreviewInfo DetectScriptFile(string path, string name, string parentArchiveTag = null)
+    {
+        using var file = File.OpenRead(path);
+        byte[] buffer = new byte[(int)Math.Min(ScriptDetector.MaxSampleBytes, file.Length)];
+        int read = buffer.Length == 0 ? 0 : file.ReadAtLeast(buffer, buffer.Length, false);
+        if (read < buffer.Length) buffer = buffer[..read];
+        return ToScriptPreview(ScriptDetector.Detect(name, buffer, file.Length, parentArchiveTag));
+    }
     static string CommonType(string name) => MediaInfo.IsVideoName(name) ? "video" : IsTextName(name) ? "script" : Path.GetExtension(name).ToLowerInvariant() switch
     { ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" => "image", ".wav" or ".mp3" or ".ogg" or ".opus" or ".flac" or ".aiff" => "audio", _ => "" };
     public static bool IsPlainTextFile(string path)
@@ -48,7 +59,8 @@ public static class LightweightResources
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar)) throw new IOException("Resource leaves its input directory.");
         if(request.PreviewMode is not ("hex" or "text") && request.ForcedType!="binary" && !IsPlainTextFile(path))return false;
         using var input = File.OpenRead(path);
-        value = ReadPage(input, request.Entry, request.Offset, request.PreviewMode == "hex" || request.ForcedType == "binary", request.PreviewEncoding ?? request.Context?.TextEncoding ?? "auto", request.PreviewMode == "text");
+        var scriptInfo = DetectScriptFile(path, request.Entry);
+        value = ReadPage(input, request.Entry, request.Offset, request.PreviewMode == "hex" || request.ForcedType == "binary", request.PreviewEncoding ?? request.Context?.TextEncoding ?? "auto", request.PreviewMode == "text") with { Script = scriptInfo };
         return true;
     }
     public static ResourcePreview ReadPage(Stream input, string name, long offset, bool hex, string code, bool script = false)

@@ -353,4 +353,44 @@ public sealed class UiResponsivenessAndStyleTests
         try { Assert.Throws<GameRes.UnknownFormatException>(() => ArchiveService.ProbeResource(path)); }
         finally { File.Delete(path); }
     }
+
+    [AvaloniaFact]
+    public async Task ScriptRecognitionBannerShowsEngineAndCapabilityInPreview()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "garbro-script-banner-" + Path.GetRandomFileName());
+        Directory.CreateDirectory(root);
+        File.WriteAllBytes(Path.Combine(root, "scene01.mjo"),
+            System.Text.Encoding.ASCII.GetBytes("MajiroObjX1.000\0\x10\x00\x00\x00\x01\x02\x03\x04"));
+        var store = new SettingsStore(Path.Combine(root, "settings.json"));
+        store.Save(new AppSettings { Language = "zh-CN", Theme = "light", DynamicColors = false, Width = 1280, Height = 800 });
+        var window = new MainWindow(store);
+        window.Show();
+        try
+        {
+            await window.LoadArchiveAsync(root);
+            var files = window.GetVisualDescendants().OfType<ListBox>().Single(c => c.Name == "Files");
+            await Until(() => files.ItemCount >= 1);
+            var entry = files.Items.OfType<BrowserEntry>().Single(e => e.Name == "scene01.mjo");
+            Assert.Equal("script", entry.Type);
+            files.SelectedItem = entry;
+            await Until(() => window.GetVisualDescendants().OfType<TextBlock>().Any(tb => tb.Text?.Contains("Majiro (MAJIRO)") == true));
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), tb => tb.Text?.Contains("已识别（暂不支持反编译）") == true);
+            var previewMode = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "PreviewEncoding");
+            Assert.Equal(["auto", "text", "hex"], previewMode.Items.OfType<UiChoice>().Select(c => c.Value).ToArray());
+            string snapshots = Environment.GetEnvironmentVariable("GARBRO_UI_AUDIT_SCREENSHOTS");
+            if (snapshots != null)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                await Task.Delay(60, TestContext.Current.CancellationToken);
+                using var frame = window.DesktopHost.CaptureRenderedFrame();
+                frame.Save(Path.Combine(snapshots, "script-identify-light.png"), new PngBitmapEncoderOptions());
+            }
+        }
+        finally
+        {
+            window.Close();
+            MaterialTheme.Apply(new AppSettings());
+            Directory.Delete(root, true);
+        }
+    }
 }

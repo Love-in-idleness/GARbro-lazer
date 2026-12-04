@@ -7,6 +7,7 @@ using System.Text.Json;
 using GameRes;
 using GARbro.Domain;
 using GARbro.Media;
+using GARbro.Scripting;
 using Newtonsoft.Json;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -126,7 +127,7 @@ public sealed class ResourceSession : IDisposable
                 string directory = prefix + rest[..slash];
                 if (dirs.Add(directory)) entries.Add(new(directory, rest[..slash], "directory", 0, true));
             }
-            else entries.Add(new(entry.Name, rest, InputImageFormat != null ? "image" : LightweightResources.Type(entry.Name, entry.Type ?? ""), entry.Size, false, id));
+            else entries.Add(new(entry.Name, rest, InputImageFormat != null ? "image" : LightweightResources.Type(entry.Name, entry.Type ?? "", Synthetic ? null : Archive.Tag), entry.Size, false, id));
         }
         return new(Location with { Fingerprint = ArchiveFingerprint.Read(Location.RootPath) }, Synthetic ? "media" : Archive.Tag,
             false, entries.ToArray(), FormatIdentity.Of((IResource)InputImageFormat ?? Archive.Format));
@@ -219,6 +220,19 @@ public static partial class ResourceService
         _ => FormatParameters.Names(format)
     };
 
+    static ScriptPreviewInfo DetectScript(ResourceSession session, string name, string materializedPath = null)
+    {
+        string parentTag = session.Physical || session.Synthetic ? null : session.Archive?.Tag;
+        if (materializedPath != null) return LightweightResources.DetectScriptFile(materializedPath, name, parentTag);
+        if (session.Physical) return LightweightResources.DetectScriptFile(session.PhysicalPath(name), name, null);
+        using var stream = session.OpenEntry(name);
+        long total = session.Find(name).Size;
+        byte[] buffer = new byte[(int)Math.Min(ScriptDetector.MaxSampleBytes, total > 0 ? total : ScriptDetector.MaxSampleBytes)];
+        int read = buffer.Length == 0 ? 0 : stream.ReadAtLeast(buffer, buffer.Length, false);
+        if (read < buffer.Length) buffer = buffer[..read];
+        return LightweightResources.ToScriptPreview(ScriptDetector.Detect(name, buffer, total > 0 ? total : read, parentTag));
+    }
+
     public static ResourcePreview Preview(ResourceLocation location, string name, DecoderContext context,
         string forcedType = null, long offset = 0, IOptionsProvider options = null, string previewMode = "auto", string previewEncoding = null, string output = null, int width = 0, int height = 0)
     {
@@ -227,12 +241,12 @@ public static partial class ResourceService
         if (previewMode == "text")
         {
             using var input = session.OpenEntry(name);
-            return LightweightResources.ReadPage(input, name, offset, false, previewEncoding ?? context.TextEncoding, true);
+            return LightweightResources.ReadPage(input, name, offset, false, previewEncoding ?? context.TextEncoding, true) with { Script = DetectScript(session, name) };
         }
         if (previewMode == "hex" || session.InputImageFormat == null && forcedType == null && ScriptOutputFormats.UsesBinaryPreview(name))
         {
             using var input = session.OpenEntry(name);
-            return LightweightResources.ReadPage(input, name, offset, true, previewEncoding ?? context.TextEncoding);
+            return LightweightResources.ReadPage(input, name, offset, true, previewEncoding ?? context.TextEncoding) with { Script = DetectScript(session, name) };
         }
         if (session.InputImageFormat != null && forcedType != "binary")
         {
@@ -259,10 +273,11 @@ public static partial class ResourceService
         try
         {
             string path = session.Physical ? session.PhysicalPath(name) : BrowserDecoderSession.Materialize(session, name, scratch);
+            string originalPath = path;
             if (forcedType == "binary" || forcedType == null && LightweightResources.IsTextName(name) && LightweightResources.IsPlainTextFile(path))
             {
                 using var input = File.OpenRead(path);
-                return LightweightResources.ReadPage(input, name, offset, forcedType == "binary", previewEncoding ?? context.TextEncoding);
+                return LightweightResources.ReadPage(input, name, offset, forcedType == "binary", previewEncoding ?? context.TextEncoding) with { Script = DetectScript(session, name, originalPath) };
             }
             if(forcedType==null && MediaInfo.IsAudioName(name))forcedType="audio";
             if (forcedType is not ("script" or "binary" or "image" or "audio"))
@@ -298,6 +313,7 @@ public static partial class ResourceService
                     return new("audio",name,$"{info.Codec.ToUpperInvariant()} · {info.SampleRate} Hz · {info.Channels} ch · {info.Duration:F1} s");
                 }
             }
+            ScriptPreviewInfo detectedScript = DetectScript(session, name, originalPath);
             if (forcedType != "binary")
             {
                 using var scriptInput = new BinaryStream(File.OpenRead(path), name);
@@ -310,10 +326,11 @@ public static partial class ResourceService
                     using (var destination = File.Create(decoded)) CopyBounded(converted, destination, 512L << 20);
                     path = decoded;
                     forcedType = "script";
+                    detectedScript ??= new ScriptPreviewInfo(script.Tag, script.Description, "bytecode", "text");
                 }
             }
             using var file = File.OpenRead(path);
-            return LightweightResources.ReadPage(file, name, offset, forcedType == "binary", previewEncoding ?? context.TextEncoding, forcedType == "script");
+            return LightweightResources.ReadPage(file, name, offset, forcedType == "binary", previewEncoding ?? context.TextEncoding, forcedType == "script") with { Script = detectedScript };
         }
         finally { System.IO.Directory.Delete(scratch, true); }
     }
@@ -341,7 +358,7 @@ public static partial class ResourceService
                 finally { session.SetScriptOptionsLocation(); }
             });
             using var result = File.OpenRead(path);
-            return LightweightResources.ReadUtf8Page(result, name, offset);
+            return LightweightResources.ReadUtf8Page(result, name, offset) with { Script = DetectScript(session, name) };
         }
         finally { Directory.Delete(scratch, true); }
     }

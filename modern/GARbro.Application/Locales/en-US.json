@@ -497,7 +497,7 @@
   "Cli.Help.convert": "garbro convert FILE -o OUTPUT_FILE [--to FORMAT] [OPTIONS]\n\nExamples:\n  garbro convert image.png -o image.webp\n  garbro convert voice.ogg -o voice.flac\n  garbro convert edited.tsc -o script.gsc -e shift-jis\n  garbro convert SCRIPT.PAK -o SCRIPT.PAK.luca.json --scheme LOOPERS\n\nSupported formats (case-insensitive; inferred from output extension or set with --to):\n  Images: PNG, WEBP (lossless, alpha), BMP, JPEG/JPG, TIFF/TIF, TGA and writable tags\n  Audio: WAV, FLAC, M4A/AAC, OGG, OPUS, AIFF; Video: MP4 (MPEG-4/AAC), MKV (copy streams)\n  Script export: GSC→TSC, BGI→BSD/BPD, ASB→JSON, NScripter/DSM→TXT, RPYC/RPYMC→RPY/RPYM, TJS2100→TJS, RGSS→RGSS-JSON/RB, Luca→LUCA-JSON\n  Script recompile: TSC→GSC, BSD/BPD→BGI/BGI-BP, ASB JSON→ASB, TXT→NSCRIPT/DSM (use --to), RGSS-JSON→RGSS, LUCA-JSON→LUCA\n\nOptions:\n  --entry NAME                  Convert a specific entry inside an archive\n  -f, --format TAG              Force archive reader (with --entry) or image reader\n  -e, --encoding CODEPAGE       Text encoding (recompilation input must be UTF-8 or BOM Unicode)\n  --adjust-offset               Apply image offset to the output canvas\n  --overwrite fail|skip|replace Conflict policy (default: fail)\n  --options FILE / --scheme NAME / --max-pixels N / --max-entry BYTES\n\nAll built-in compilers run offline and never overwrite the source file.",
   "Cli.Help.formats": "garbro formats [--type archive|image|audio|script|video] [--json]\n\nList built-in formats. Filter by category with --type; pass --json to include read/write capabilities.",
   "Cli.Help.schemes": "garbro schemes FILE [--check] [--json]\ngarbro schemes --reset [--json]\n\nImport a portable JSON or JSON.GZ scheme database for subsequent CLI commands. --check validates the file without saving it. --reset selects the bundled database. --schemes FILE overrides the saved database for a single command.\n",
-  "Cli.Help.probe": "garbro probe FILE... [-r] [--json] [OPTIONS]\n\nIdentify archives, images, audio or video. Add -r/--recursive for disk directories; unrecognized files are skipped.\n\nOptions: -f/--format TAG, -e/--encoding CODEPAGE, --options FILE, --scheme NAME, --schemes FILE, --max-depth N",
+  "Cli.Help.probe": "garbro probe FILE... [-r] [--json] [OPTIONS]\n\nIdentify archives, images, audio, video, or script files. Add -r/--recursive to scan folders (unrecognized files are skipped).\n\nOptions: -f/--format ID, -e/--encoding NAME, --options FILE, --scheme NAME, --schemes FILE, --max-depth N",
   "Cli.Help.list": "garbro list FILE... [-r] [--json] [OPTIONS]\n\nList archive entries. Add -r/--recursive for disk directories; unrecognized files are skipped.\n\nOptions: -f/--format TAG, -e/--encoding CODEPAGE, --options FILE, --scheme NAME, --schemes FILE, --max-depth N",
   "Error.WebP dimensions exceed the encoder limit.": "WebP dimensions exceed the encoder limit.",
   "Error.A command is required.": "A command is required.",
@@ -759,5 +759,13 @@
   "Error.Too many files to open.": "Too many files were passed at once.",
   "Error.File activation was not accepted.": "The running window rejected the open request.",
   "Error.Invalid file activation length.": "Invalid file-open request size.",
-  "Error.Invalid file activation arguments.": "Invalid file-open request arguments."
+  "Error.Invalid file activation arguments.": "Invalid file-open request arguments.",
+  "Cli.ScriptCap.roundtrip": "export & recompile",
+  "Cli.ScriptCap.export": "export only",
+  "Cli.ScriptCap.text": "text preview",
+  "Cli.ScriptCap.identify": "identify only",
+  "ScriptCap.roundtrip": "Export & recompile supported",
+  "ScriptCap.export": "Export supported",
+  "ScriptCap.text": "Readable script text",
+  "ScriptCap.identify": "Identified (decompilation not yet supported)"
 }

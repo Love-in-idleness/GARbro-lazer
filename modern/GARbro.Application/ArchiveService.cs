@@ -8,6 +8,7 @@ using GameRes;
 using GameRes.Formats.KiriKiri;
 using GameRes.Formats.NitroPlus;
 using GameRes.Formats.YuRis;
+using GARbro.Scripting;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -250,6 +251,37 @@ namespace GARbro.Application
                 {
                     var info=MediaTools.ProbeAudio(path);
                     return new {Input=path,Type="audio",Format=info.Codec,info.Channels,SampleRate=info.SampleRate,info.Duration};
+                }
+                if (imageFormat == null)
+                {
+                    input.Position = 0;
+                    byte[] header = new byte[(int)Math.Min(ScriptDetector.MaxSampleBytes, input.Length)];
+                    int read = header.Length == 0 ? 0 : input.Read(header, 0, header.Length);
+                    if (read < header.Length) header = header[..read];
+                    var detected = ScriptDetector.Detect(path, header, input.Length);
+                    if (detected != null)
+                        return new
+                        {
+                            Input = path,
+                            Type = "script",
+                            detected.Format,
+                            detected.Engine,
+                            detected.Kind,
+                            detected.Capability,
+                            Encoding = detected.SuggestedEncoding
+                        };
+                    input.Position = 0;
+                    var scriptFormat = ScriptFormat.FindFormat(input);
+                    if (scriptFormat != null)
+                        return new
+                        {
+                            Input = path,
+                            Type = "script",
+                            Format = scriptFormat.Tag,
+                            Engine = scriptFormat.Description,
+                            Kind = "bytecode",
+                            Capability = "text"
+                        };
                 }
                 if(scope.MissingOptions!=null)throw scope.MissingOptions;
                 throw new UnknownFormatException();

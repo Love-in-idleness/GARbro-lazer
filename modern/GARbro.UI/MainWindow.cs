@@ -870,8 +870,8 @@ public sealed partial class MainWindow : AppWindow
             bool paged = result.Offset > 0 || result.More;
             prevPageButton.IsVisible = nextPageButton.IsVisible = paged;
             jumpToOffset.IsVisible = result.Kind == "binary";
-            if (forceHex) UpdatePreviewEncodings("hex", entry);
-            previewInfo.Text=result.Kind is "text" or "binary"?result.Title:result.Text;
+            if (forceHex || result.Script != null) UpdatePreviewEncodings(forceHex ? "hex" : code, entry, result.Script);
+            previewInfo.Text = FormatPreviewInfo(result);
             previewInfo.IsVisible = !string.IsNullOrEmpty(previewInfo.Text);
             text.Text = result.Text;
             UpdateImagePreviewChrome();
@@ -931,7 +931,8 @@ public sealed partial class MainWindow : AppWindow
         RefreshSchemeButton();
         if (languageChanged || !previewEncoding.Items.OfType<UiChoice>().Any())
         {
-            UpdatePreviewEncodings((previewEncoding.SelectedItem as UiChoice)?.Value, previewEntry);
+            UpdatePreviewEncodings((previewEncoding.SelectedItem as UiChoice)?.Value, previewEntry, preview?.Script);
+            if (preview != null) previewInfo.Text = FormatPreviewInfo(preview);
         }
         MaterialTheme.Apply(Settings);
         menu.IsVisible = true; toolbar.IsVisible = Settings.ToolbarVisible; footer.IsVisible = Settings.StatusVisible;
@@ -1019,11 +1020,24 @@ public sealed partial class MainWindow : AppWindow
             ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
             : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
     }
-    void UpdatePreviewEncodings(string code, BrowserEntry entry)
+    string FormatPreviewInfo(ResourcePreview item)
+    {
+        if (item == null) return "";
+        if (item.Kind is not ("text" or "binary")) return item.Text;
+        if (item.Script is not { } scriptInfo) return item.Title;
+        string capKey = scriptInfo.Capability is "roundtrip" or "export" or "text" or "identify"
+            ? "ScriptCap." + scriptInfo.Capability
+            : "ScriptCap.identify";
+        return $"{item.Title} · {scriptInfo.Engine} ({scriptInfo.Format}) · {Text[capKey]}";
+    }
+    void UpdatePreviewEncodings(string code, BrowserEntry entry, ScriptPreviewInfo detected = null)
     {
         var choices = new List<UiChoice> { new("auto", Text["Automatic"]), new("text", Text["TextPreview"]) };
-        if (entry is { IsDirectory: false } && !(listing?.Tag == "media" && listing.Location.InputFormatId != null) &&
-            (ScriptOutputFormats.ForInput(entry.Name) != null || ScriptOutputFormats.NeedsSignature(entry.Name)))
+        bool allowDecompile = entry is { IsDirectory: false } && !(listing?.Tag == "media" && listing.Location.InputFormatId != null) &&
+            (detected != null
+                ? detected.Capability is "roundtrip" or "export" || ScriptOutputFormats.ForInput(entry.Name) != null
+                : ScriptOutputFormats.ForInput(entry.Name) != null || ScriptOutputFormats.NeedsSignature(entry.Name));
+        if (allowDecompile)
             choices.Add(new("script", Text["DecompiledPreview"]));
         choices.Add(new("hex", Text["HexPreview"]));
         changingEncoding = true;

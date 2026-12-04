@@ -113,6 +113,10 @@ internal static partial class Program
             parts.Add($"{sr.GetInt64()} Hz");
         if (root.TryGetProperty("channels", out var ch))
             parts.Add(text.Format("Cli.ProbeChannels", ch.GetInt32()));
+        if (root.TryGetProperty("engine", out var engine) && !string.IsNullOrWhiteSpace(engine.GetString()))
+            parts.Add(engine.GetString());
+        if (root.TryGetProperty("capability", out var cap) && cap.GetString() is "roundtrip" or "export" or "text" or "identify")
+            parts.Add(text["Cli.ScriptCap." + cap.GetString()]);
         return $"{file}: {format} ({string.Join(", ", parts)})";
     }
 

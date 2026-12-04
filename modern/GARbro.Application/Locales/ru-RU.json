@@ -497,7 +497,7 @@
   "Cli.Help.convert": "garbro convert ФАЙЛ -o ВЫХОД [--to ФОРМАТ] [ПАРАМЕТРЫ]\n\nПримеры:\n  garbro convert image.png -o image.webp\n  garbro convert voice.ogg -o voice.flac\n  garbro convert edited.tsc -o script.gsc -e shift-jis\n  garbro convert SCRIPT.PAK -o SCRIPT.PAK.luca.json --scheme LOOPERS\n\nФорматы (регистр не важен; определяются по расширению или через --to):\n  Изображения: PNG, WEBP (без потерь), BMP, JPEG/JPG, TIFF/TIF, TGA и форматы записи\n  Аудио: WAV, FLAC, M4A/AAC, OGG, OPUS, AIFF; видео: MP4 (MPEG-4/AAC), MKV (копирование)\n  Экспорт сценариев: GSC→TSC, BGI→BSD/BPD, ASB→JSON, NScripter/DSM→TXT, RPYC/RPYMC→RPY/RPYM, TJS2100→TJS, RGSS→RGSS-JSON/RB, Luca→LUCA-JSON\n  Компиляция: TSC→GSC, BSD/BPD→BGI/BGI-BP, ASB JSON→ASB, TXT→NSCRIPT/DSM (укажите --to), RGSS-JSON→RGSS, LUCA-JSON→LUCA\n\nПараметры:\n  --entry ИМЯ                   Преобразовать указанный файл внутри архива\n  -f, --format ТЕГ              Задать декодер архива (с --entry) или изображения\n  -e, --encoding КОДИРОВКА      Кодировка текста (исходник для компиляции — UTF-8 или Unicode с BOM)\n  --adjust-offset               Применить смещение изображения к выходному холсту\n  --overwrite fail|skip|replace Конфликт / пропуск / замена (по умолчанию fail)\n  --options ФАЙЛ / --scheme ИМЯ / --max-pixels N / --max-entry БАЙТЫ\n\nВсе компиляторы встроены, работают офлайн и не перезаписывают исходный файл.",
   "Cli.Help.formats": "garbro formats [--type archive|image|audio|script|video] [--json]\n\nПоказать встроенные форматы. Фильтр: --type; флаг --json добавляет сведения о поддержке чтения и записи.",
   "Cli.Help.schemes": "garbro schemes ФАЙЛ [--check] [--json]\ngarbro schemes --reset [--json]\n\nИмпортируйте переносимую базу JSON или JSON.GZ для следующих команд CLI. --check проверяет файл без сохранения. --reset выбирает встроенную базу. --schemes ФАЙЛ заменяет базу для одной команды.\n",
-  "Cli.Help.probe": "garbro probe ФАЙЛ... [-r] [--json] [ПАРАМЕТРЫ]\n\nОпределить архив, изображение, аудио или видео. Для папок укажите -r/--recursive; неопознанные файлы пропускаются.\n\nПараметры: -f/--format ТЕГ, -e/--encoding КОДИРОВКА, --options ФАЙЛ, --scheme ИМЯ, --schemes ФАЙЛ, --max-depth N",
+  "Cli.Help.probe": "garbro probe ФАЙЛ... [-r] [--json] [ПАРАМЕТРЫ]\n\nОпределить формат архива, изображения, аудио, видео или сценария. Для папок добавьте -r/--recursive (неопознанные файлы пропускаются).\n\nПараметры: -f/--format ID, -e/--encoding ИМЯ, --options ФАЙЛ, --scheme СХЕМА, --schemes БАЗА, --max-depth N",
   "Cli.Help.list": "garbro list ФАЙЛ... [-r] [--json] [ПАРАМЕТРЫ]\n\nПоказать содержимое архивов. Для папок укажите -r/--recursive; неопознанные файлы пропускаются.\n\nПараметры: -f/--format ТЕГ, -e/--encoding КОДИРОВКА, --options ФАЙЛ, --scheme ИМЯ, --schemes ФАЙЛ, --max-depth N",
   "Error.WebP dimensions exceed the encoder limit.": "Размеры изображения превышают предел кодировщика WebP.",
   "Error.A command is required.": "Укажите команду.",
@@ -759,5 +759,13 @@
   "Error.Too many files to open.": "Передано слишком много файлов.",
   "Error.File activation was not accepted.": "Запущенное окно отклонило запрос на открытие файла.",
   "Error.Invalid file activation length.": "Некорректный размер запроса на открытие файла.",
-  "Error.Invalid file activation arguments.": "Некорректные аргументы запроса на открытие файла."
+  "Error.Invalid file activation arguments.": "Некорректные аргументы запроса на открытие файла.",
+  "Cli.ScriptCap.roundtrip": "экспорт и компиляция",
+  "Cli.ScriptCap.export": "только экспорт",
+  "Cli.ScriptCap.text": "просмотр текста",
+  "Cli.ScriptCap.identify": "только распознавание",
+  "ScriptCap.roundtrip": "Поддерживаются экспорт и обратная компиляция",
+  "ScriptCap.export": "Поддерживается экспорт",
+  "ScriptCap.text": "Читаемый текст сценария",
+  "ScriptCap.identify": "Распознано (декомпиляция пока не поддерживается)"
 }
