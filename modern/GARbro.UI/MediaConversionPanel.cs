@@ -49,7 +49,7 @@ public sealed class MediaConversionPanel : StackPanel
         {
             "AUTO" => text["AudioAuto"], "M4A" => "M4A (AAC)", "OGG" => "Ogg Vorbis", "OPUS" => "Opus", _ => f
         }))).ToArray(),batch?1:0,initialAudio);
-        video=Selector("VideoOutputFormat","VideoFormat",new[]{original,new UiChoice("MP4","MP4 (MPEG-4/AAC)"),new UiChoice("MKV",text["VideoMkv"])},batch?1:0,initialVideo);
+        video=Selector("VideoOutputFormat","VideoFormat",new[]{original,new UiChoice("MP4",text["VideoMp4"]),new UiChoice("MKV",text["VideoMkv"])},batch?1:0,initialVideo);
         if(offerScripts)
             scriptOutput=Selector("ScriptOutputFormat","ScriptOutputFormat",new[]{new UiChoice("",text["NoScriptConversion"]),new UiChoice("EXPORT",text["ScriptExport"]),new UiChoice("RB",text["ScriptRubyExport"])}
                 .Concat(ScriptOutputFormats.Recompile.Select(format=>new UiChoice(format,text["ScriptRecompile"]+" · "+format))).ToArray(),batch?1:0);

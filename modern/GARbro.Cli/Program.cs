@@ -93,17 +93,26 @@ internal static partial class Program
     {
         using var doc = JsonDocument.Parse(JsonSerializer.Serialize(details, Json));
         var root = doc.RootElement;
-        string type = root.TryGetProperty("type", out var t) ? t.GetString() : "resource";
-        string format = root.TryGetProperty("format", out var f) ? f.GetString() : "unknown";
+        string rawType = root.TryGetProperty("type", out var t) ? t.GetString() : null;
+        string type = rawType switch
+        {
+            "archive" => text["Cli.ProbeType.archive"],
+            "image" => text["Cli.ProbeType.image"],
+            "audio" => text["Cli.ProbeType.audio"],
+            "script" => text["Cli.ProbeType.script"],
+            "video" => text["Cli.ProbeType.video"],
+            _ => text["Cli.ProbeType.resource"]
+        };
+        string format = root.TryGetProperty("format", out var f) ? f.GetString() : text["Cli.ProbeUnknown"];
         var parts = new List<string> { type };
         if (root.TryGetProperty("width", out var w) && root.TryGetProperty("height", out var h))
-            parts.Add($"{w.GetInt64()}x{h.GetInt64()}");
+            parts.Add($"{w.GetInt64()}×{h.GetInt64()}");
         if (root.TryGetProperty("bitsPerPixel", out var bpp))
-            parts.Add($"{bpp.GetInt32()}-bit");
+            parts.Add(text.Format("Cli.ProbeBitDepth", bpp.GetInt32()));
         if (root.TryGetProperty("sampleRate", out var sr))
             parts.Add($"{sr.GetInt64()} Hz");
         if (root.TryGetProperty("channels", out var ch))
-            parts.Add($"{ch.GetInt32()} ch");
+            parts.Add(text.Format("Cli.ProbeChannels", ch.GetInt32()));
         return $"{file}: {format} ({string.Join(", ", parts)})";
     }
 
@@ -160,7 +169,7 @@ internal static partial class Program
                 if (type is not (null or "archive" or "image" or "audio" or "script" or "video"))
                     throw new ArgumentException("Invalid resource type: " + type);
                 var formats = type == "video" ? MediaOutputFormats.Video.Select(tag =>
-                    new FormatInfo(tag, "video", tag == "MKV" ? text["VideoMkv"] : "MP4 (MPEG-4/AAC)", true, null, null)).ToArray() :
+                    new FormatInfo(tag, "video", tag == "MKV" ? text["VideoMkv"] : text["VideoMp4"], true, null, null)).ToArray() :
                     ArchiveService.Formats().Where(format => type == null || type == format.Type).ToArray();
                 if (json) Emit(formats);
                 else foreach (var format in formats) Console.WriteLine($"{format.Type}\t{format.Tag}\t{format.Description}");
